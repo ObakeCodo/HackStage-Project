@@ -14,7 +14,7 @@ const NAV = [
   { key: 'analytics', href: '/analytics/', label: 'Analytics', icon: ChartNoAxesColumnIncreasing, roles: ['brand', 'artist'] },
   { key: 'matches', href: '/matches/', label: 'Matches', artistLabel: 'Opportunities', icon: Blend, roles: ['brand', 'artist'] },
   { key: 'campaigns', href: '/campaigns/', label: 'Campaigns', icon: Megaphone, roles: ['brand', 'artist'] },
-  { key: 'account', href: '/account/', label: 'Account', icon: User, roles: ['brand', 'artist'] },
+  { key: 'account', href: '/account/', label: 'Account', icon: User, roles: ['brand'] },
 ];
 
 export const Sidebar = ({ collapsed, onToggle }) => {
