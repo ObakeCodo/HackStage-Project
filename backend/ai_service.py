@@ -1,8 +1,9 @@
 """Zephyr's single AI service module.
 
 Every AI call in the app (Fit Score computation, UGC script generation) goes through `complete_json`,
-which routes through OpenRouter with a fixed fallback chain: DeepSeek -> Mistral -> Claude.
-If all three fail, `AIUnavailable` is raised and callers surface an inline error state.
+which tries a fixed fallback chain: Gemini (direct, free tier) -> OpenRouter free router -> OpenRouter free Gemma.
+Steps whose key is not configured are skipped. If every step fails, `AIUnavailable` is raised and callers
+surface an inline error state.
 """
 import json
 import logging
@@ -15,13 +16,17 @@ import httpx
 log = logging.getLogger("zephyr.ai")
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
 
-# Order matters: DeepSeek first, Mistral second, Claude third.
+# Order matters: Gemini first, then OpenRouter's free router, then a fixed free model.
+# Free model IDs rotate on OpenRouter: verify them at openrouter.ai/models.
 MODEL_CHAIN = [
-    {"model": "deepseek/deepseek-v4.1-flash", "extra": {"reasoning": {"enabled": False}}, "max_tokens": 1200},
-    {"model": "mistralai/mistral-large-4-0", "extra": {"reasoning": {"effort": "low"}}, "max_tokens": 3000},
-    {"model": "anthropic/claude-sonnet-5.5", "extra": {}, "max_tokens": 1200},
+    {"provider": "gemini", "model": "gemini-2.5-flash", "max_tokens": 2000},
+    {"provider": "openrouter", "model": "openrouter/free", "max_tokens": 2000},
+    {"provider": "openrouter", "model": "google/gemma-4-31b-it:free", "max_tokens": 2000},
 ]
+
+PROVIDER_KEYS = {"gemini": "GEMINI_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
 
 
 class AIUnavailable(Exception):
@@ -45,28 +50,34 @@ def _parse_json(text: str):
 
 async def complete_json(system: str, user: str, validate, temperature: float = 0.2, timeout: float = 35.0):
     """Try each model in MODEL_CHAIN; return (validated_data, model_used). Raise AIUnavailable if all fail."""
-    key = os.environ.get("OPENROUTER_API_KEY", "")
-    if not key:
-        raise AIUnavailable("OpenRouter key missing")
-    headers = {
-        "Authorization": f"Bearer {key}",
-        "Content-Type": "application/json",
-        "HTTP-Referer": os.environ.get("PUBLIC_APP_URL") or "https://zephyr.app",
-        "X-Title": "Zephyr",
-    }
     errors = []
     async with httpx.AsyncClient(timeout=httpx.Timeout(timeout)) as client:
         for step in MODEL_CHAIN:
+            provider = step["provider"]
+            key = os.environ.get(PROVIDER_KEYS[provider], "")
+            if not key:
+                errors.append(f"{step['model']}: {PROVIDER_KEYS[provider]} not set")
+                continue
+            if provider == "gemini":
+                url = GEMINI_URL
+                headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+            else:
+                url = OPENROUTER_URL
+                headers = {
+                    "Authorization": f"Bearer {key}",
+                    "Content-Type": "application/json",
+                    "HTTP-Referer": os.environ.get("PUBLIC_APP_URL") or "https://zephyr.app",
+                    "X-Title": "Zephyr",
+                }
             body = {
                 "model": step["model"],
                 "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
                 "response_format": {"type": "json_object"},
                 "temperature": temperature,
                 "max_tokens": step["max_tokens"],
-                **step["extra"],
             }
             try:
-                r = await client.post(OPENROUTER_URL, headers=headers, json=body)
+                r = await client.post(url, headers=headers, json=body)
                 if r.status_code != 200:
                     errors.append(f"{step['model']}: HTTP {r.status_code}")
                     continue

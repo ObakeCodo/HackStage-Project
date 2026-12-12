@@ -6,7 +6,7 @@ Brands create a brief, get AI Fit Scores (0-100) for real artists who completed 
 
 - Frontend: Next.js 15 (App Router, static export), Tailwind, shadcn/ui, React Query, Supabase JS (auth session)
 - Backend: FastAPI, asyncpg -> Supabase Postgres (`zephyr` schema, auto-migrated on startup), Supabase Auth (JWT verified via JWKS)
-- AI: OpenRouter with fallback DeepSeek -> Mistral -> Claude
+- AI: Gemini (free tier) first, then OpenRouter free models as fallback
 - Email: Resend
 
 ## Run locally
@@ -28,7 +28,7 @@ yarn dev                      # http://localhost:3000
 ## Environment variables
 
 Backend (`backend/.env`): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`,
-`SUPABASE_POOLER_HOST` (optional), `OPENROUTER_API_KEY`, `RESEND_API_KEY`, `RESEND_FROM` (optional),
+`SUPABASE_POOLER_HOST` (optional), `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `RESEND_API_KEY`, `RESEND_FROM` (optional),
 `EMAIL_SANDBOX_INBOX`, `PUBLIC_APP_URL`, `CORS_ORIGINS`.
 
 Frontend (`frontend/.env.local`): `REACT_APP_BACKEND_URL`.
