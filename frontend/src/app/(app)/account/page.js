@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -10,8 +10,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api, put, errMsg } from '@/lib/api';
+import { api, get, put, errMsg } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { DEMO_MODE } from '@/lib/demo';
 import { fmtCompact, settingsOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { RolePill, ZAvatar, ZSwitch, zb } from '@/components/zephyr/primitives';
@@ -34,7 +35,9 @@ export default function AccountPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="profile" className="mt-10">
+          {DEMO_MODE && <RoleSwitcher />}
           <ProfileTab />
+          <SocialAccountsSection />
         </TabsContent>
         <TabsContent value="general" className="mt-10">
           <GeneralTab />
@@ -269,5 +272,72 @@ function GeneralTab() {
         {saving ? 'Saving…' : 'Save changes'}
       </Button>
     </form>
+  );
+}
+
+/** Demo mode only: flips between the seeded brand and creator profiles. */
+function RoleSwitcher() {
+  const { profile, switchRole } = useAuth();
+  const isBrand = profile?.role === 'brand';
+  return (
+    <div className="z-glow mb-6 flex max-w-[884px] items-center justify-between gap-4 rounded-xl border border-[#33463a] bg-z-s1 p-5">
+      <div>
+        <p className="font-display text-[16px] text-z-text">Viewing as {isBrand ? 'Brand / Agency' : 'Artist / Creator'}</p>
+        <p className="mt-0.5 font-sans text-[13px] text-z-t4">Demo mode: switch accounts instantly, no sign-out required.</p>
+      </div>
+      <Button type="button" onClick={() => switchRole()} data-testid="account-switch-role-button" className={cn(zb.outlineRect, 'h-10 shrink-0 text-[14px] font-normal')}>
+        Switch to {isBrand ? 'Creator' : 'Brand'}
+      </Button>
+    </div>
+  );
+}
+
+const SOCIAL_LABELS = { tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram', spotify: 'Spotify' };
+
+function SocialAccountsSection() {
+  const { profile } = useAuth();
+  return profile?.role === 'artist' ? <SocialAccounts /> : null;
+}
+
+/** Creators connect their own platform accounts (with consent) to show analytics. */
+function SocialAccounts() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['analytics'], queryFn: () => get('/analytics') });
+  const toggle = useMutation({
+    mutationFn: ({ key, connected }) => put(`/me/social/${key}`, { connected }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['analytics'] }),
+    onError: (e) => toast.error(errMsg(e, "Couldn't update that account")),
+  });
+  const social = q.data?.social || {};
+  return (
+    <section data-testid="account-social-accounts" className="mt-10 max-w-[884px] rounded-xl border border-z-border bg-z-s1 p-5">
+      <h2 className="font-display text-[22px] font-normal text-z-text">Social accounts</h2>
+      <p className="mt-1 font-sans text-[14px] text-z-t3">Connect your accounts to show their analytics on the Analytics page. You can disconnect at any time.</p>
+      <ul className="mt-4 divide-y divide-z-border">
+        {Object.keys(SOCIAL_LABELS).map((key) => {
+          const a = social[key] || {};
+          const restricted = key === 'spotify';
+          return (
+            <li key={key} className="flex items-center justify-between gap-4 py-3">
+              <div>
+                <p className="font-sans text-[15px] text-z-text">{SOCIAL_LABELS[key]}</p>
+                <p className="font-sans text-[13px] text-z-t4">
+                  {a.connected ? a.handle : restricted ? 'Needs Spotify approval before it can connect' : 'Not connected'}
+                </p>
+              </div>
+              <Button
+                type="button"
+                disabled={restricted || toggle.isPending}
+                onClick={() => toggle.mutate({ key, connected: !a.connected })}
+                data-testid={`account-social-${key}-button`}
+                className={cn(zb.outlineRect, 'h-9 text-[14px] font-normal')}
+              >
+                {a.connected ? 'Disconnect' : 'Connect'}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

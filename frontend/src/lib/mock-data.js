@@ -1,0 +1,242 @@
+﻿'use client';
+
+/** Fully client-side mock backend — no network calls at all. Lets the app run and be demoed
+ *  on localhost with zero backend/Supabase setup. Swap back to the real `api.js` once real
+ *  credentials are wired up. */
+
+const GENRES = ['Pop', 'Indie', 'Electronic', 'Hip-hop', 'Rock', 'Acoustic', 'R&B', 'Latin', 'Jazz', 'Country', 'Folk', 'Metal'];
+
+const now = () => new Date().toISOString();
+
+function seedBrand() {
+  return {
+    matches: [
+      {
+        id: 'm1', brief_id: 'b1', artist_id: 'a1', fit_score: 92, status: 'matched',
+        reason: 'Strong genre and audience overlap', score_state: 'ready', updated_at: now(),
+        name: 'Mara Vale', avatar_url: null, genre: 'Indie', available: true,
+        brief_goal: 'Launch new sneaker line', brief_created_at: now(), offer_status: 'accepted',
+      },
+      {
+        id: 'm2', brief_id: 'b1', artist_id: 'a2', fit_score: 78, status: 'reviewing',
+        reason: 'Good reach, lighter engagement', score_state: 'ready', updated_at: now(),
+        name: 'Noah Cruz', avatar_url: null, genre: 'Pop', available: true,
+        brief_goal: 'Launch new sneaker line', brief_created_at: now(), offer_status: 'pending',
+      },
+      {
+        id: 'm3', brief_id: 'b2', artist_id: 'a3', fit_score: null, status: 'pending',
+        reason: '', score_state: 'computing', updated_at: now(),
+        name: 'Juno Reyes', avatar_url: null, genre: 'Electronic', available: false,
+        brief_goal: 'Festival activation', brief_created_at: now(), offer_status: null,
+      },
+    ],
+    campaigns: [
+      {
+        id: 'c1', name: 'Sneaker Launch', budget: 15000, stage: 'in_progress', brief_id: 'b1',
+        goal: 'Launch new sneaker line', target_genre: 'Indie', target_audience_size: 250000, created_at: now(),
+        fit_score: 92, computing: false, avatars: [{ name: 'Mara Vale', avatar_url: null }],
+        artist_count: 2, offers: 1, accepted_artist: { id: 'a1', name: 'Mara Vale', avatar_url: null, match_id: 'm1' },
+        script_status: 'draft',
+      },
+      {
+        id: 'c2', name: 'Festival Activation', budget: 8000, stage: 'prospecting', brief_id: 'b2',
+        goal: 'Festival activation', target_genre: 'Electronic', target_audience_size: 120000, created_at: now(),
+        fit_score: null, computing: true, avatars: [], artist_count: 1, offers: 0, accepted_artist: null, script_status: null,
+      },
+    ],
+    profileViews: 0,
+  };
+}
+
+function seedArtist() {
+  return {
+    matches: [
+      {
+        id: 'm1', brief_id: 'b1', artist_id: 'mock-artist-1', fit_score: 92, status: 'matched',
+        reason: '', score_state: 'ready', updated_at: now(),
+        name: 'Brandco', avatar_url: null, genre: 'Indie', brief_goal: 'Launch new sneaker line',
+        offer_status: 'accepted', available: false,
+      },
+    ],
+    campaigns: [
+      {
+        id: 'c1', name: 'Sneaker Launch', budget: 15000, stage: 'in_progress', brief_id: 'b1',
+        goal: 'Launch new sneaker line', target_genre: 'Indie', target_audience_size: 250000, created_at: now(),
+        fit_score: 92, computing: false, brand_name: 'Brandco',
+        avatars: [{ name: 'Brandco', avatar_url: null }, { name: 'Mara Vale', avatar_url: null }],
+        artist_count: 1, my_match_id: 'm1', my_offer_status: 'accepted', script_status: 'approved',
+      },
+    ],
+    profileViews: 482,
+    offers: [
+      { id: 'o1', campaign_id: 'c1', brand: 'Brandco', campaign: 'Sneaker Launch', payment: 3200, status: 'accepted', received_at: now() },
+      { id: 'o2', campaign_id: 'c2', brand: 'Festiva', campaign: 'Festival Activation', payment: 1800, status: 'pending', received_at: now() },
+      { id: 'o3', campaign_id: 'c3', brand: 'Nordglow', campaign: 'Summer Single Push', payment: 2500, status: 'declined', received_at: now() },
+    ],
+    pastCampaigns: [
+      { id: 'c0', name: 'Winter Tour Clip', brand: 'Frostline', dates: 'Nov 2026', status: 'completed', payment: 2000, deliverables: 3, views: 96000, likes: 7400, comments: 420, shares: 610, engagement_rate: 8.3, earnings: 2000 },
+    ],
+    earnings: { total: 7200, by_month: [{ month: 'Oct', value: 1500 }, { month: 'Nov', value: 2000 }, { month: 'Dec', value: 3200 }] },
+    social: {
+      tiktok: { name: 'TikTok', handle: '@maravale', connected: true, source: 'sample', followers: 48200, posts: 36, views_30d: 412000, likes_30d: 31000, engagement_rate: 7.5 },
+      youtube: { name: 'YouTube', handle: 'Mara Vale', connected: false, source: 'sample', followers: 12400, posts: 18, views_30d: 88000, likes_30d: 4100, engagement_rate: 4.6 },
+      instagram: { name: 'Instagram', handle: '@maravale', connected: false, source: 'sample', followers: 22900, posts: 41, views_30d: 150000, likes_30d: 9800, engagement_rate: 5.1 },
+      spotify: { name: 'Spotify', handle: 'Mara Vale', connected: false, source: 'restricted', followers: null, posts: null, views_30d: null, likes_30d: null, engagement_rate: null },
+    },
+    posts: [
+      { id: 'p1', platform: 'tiktok', title: 'Sneaker unboxing with the new track', date: 'Dec 9', views: 58200, likes: 4300, comments: 210, shares: 180 },
+      { id: 'p2', platform: 'tiktok', title: 'Studio session clip', date: 'Dec 2', views: 31100, likes: 2100, comments: 95, shares: 60 },
+      { id: 'p3', platform: 'instagram', title: 'Reel: tour rehearsal', date: 'Nov 28', views: 19400, likes: 1200, comments: 44, shares: 25 },
+    ],
+  };
+}
+
+const store = { brand: seedBrand(), artist: seedArtist() };
+
+function getRole() {
+  if (typeof window === 'undefined') return 'brand';
+  return window.localStorage.getItem('zephyr-mock-role') === 'artist' ? 'artist' : 'brand';
+}
+
+const SCRIPT = { hook: "Hey — it's me.", scene_1: 'Quick cut of the product in daily use.', scene_2: 'Close-up reaction, genuine smile.', call_to_action: 'Link in bio, link in bio!' };
+
+function matchDetail(id, role) {
+  const s = store[role];
+  const m = s.matches.find((x) => x.id === id) || s.matches[0];
+  if (!m) return null;
+  const partnership = m.offer_status
+    ? { id: 'pc1', code: 'ZPH-4821', status: m.offer_status, email_sent_at: now(), email_to: 'a***@indie.test', email_error: null, created_at: now(), responded_at: m.offer_status === 'accepted' ? now() : null, sandboxed: true }
+    : null;
+  if (role === 'brand') {
+    return {
+      match: { id: m.id, brief_id: m.brief_id, artist_id: m.artist_id, fit_score: m.fit_score, status: m.status, reason: m.reason, score_state: m.score_state, script_approved: m.offer_status === 'accepted' },
+      brief: { id: m.brief_id, goal: m.brief_goal, budget: 15000, target_genre: m.genre, target_audience_size: 250000 },
+      has_script: m.offer_status === 'accepted',
+      artist: { id: m.artist_id, name: m.name, avatar_url: m.avatar_url, genre: m.genre, audience_size: 250000, engagement_rate: 6.1, bio: 'Independent artist focused on authentic brand fits.', location: 'Lisbon, PT', past_campaigns: [], past_campaigns_count: 0 },
+      partnership,
+    };
+  }
+  return {
+    match: { id: m.id, brief_id: m.brief_id, artist_id: m.artist_id, fit_score: m.fit_score, status: m.status, reason: m.reason, score_state: m.score_state, script_approved: true },
+    brief: { id: m.brief_id, goal: m.brief_goal, budget: 15000, target_genre: m.genre, target_audience_size: 250000 },
+    has_script: true,
+    brand: { id: 'brand1', name: 'Brandco', contact: 'Alex Rivera', avatar_url: null },
+    partnership,
+  };
+}
+
+function offerStats(offers = []) {
+  const accepted = offers.filter((o) => o.status === 'accepted').length;
+  const declined = offers.filter((o) => o.status === 'declined').length;
+  const pending = offers.filter((o) => o.status === 'pending').length;
+  const total = offers.length;
+  return { total, accepted, declined, pending, acceptance_rate: total ? Math.round((accepted / total) * 100) : 0 };
+}
+
+export async function mockRoute(method, url, { params, body } = {}) {
+  const role = getRole();
+  const s = store[role];
+  const path = url.replace(/^\/+|\/+$/g, '');
+  const seg = path.split('/');
+
+  await new Promise((r) => setTimeout(r, 90)); // feels like a real request
+
+  if (method === 'GET' && path === 'config') return { supabase_url: '', supabase_anon_key: '', genres: GENRES };
+  if (method === 'GET' && path === 'genres') return GENRES;
+
+  if (method === 'GET' && path === 'dashboard') {
+    if (role === 'brand') {
+      return {
+        role: 'brand', has_data: true,
+        stats: { active_matches: s.matches.filter((m) => m.score_state === 'ready').length, offers: s.matches.filter((m) => m.offer_status).length, campaigns: s.campaigns.length, artists: 24 },
+        recent: s.matches,
+      };
+    }
+    return {
+      role: 'artist', has_data: true,
+      stats: { profile_views: s.profileViews, offers_received: s.offers.length, active_campaigns: s.campaigns.filter((c) => c.stage === 'in_progress' || c.stage === 'live').length, earnings_total: s.earnings.total },
+      recent: s.matches,
+      offers: s.offers,
+      offer_stats: offerStats(s.offers),
+      campaigns: s.campaigns,
+      pastCampaigns: s.pastCampaigns,
+      posts: s.posts,
+    };
+  }
+
+  if (method === 'GET' && path === 'matches') {
+    let rows = [...s.matches];
+    if (params?.q) rows = rows.filter((r) => (r.name || '').toLowerCase().includes(String(params.q).toLowerCase()));
+    if (params?.genre) rows = rows.filter((r) => r.genre === params.genre);
+    if (params?.available) rows = rows.filter((r) => r.available);
+    if (params?.brief_id) rows = rows.filter((r) => r.brief_id === params.brief_id);
+    return { matches: rows, brief: params?.brief_id ? { id: params.brief_id, goal: rows[0]?.brief_goal || 'this brief' } : null };
+  }
+
+  if (seg[0] === 'matches' && seg.length === 2 && method === 'GET') return matchDetail(seg[1], role);
+  if (seg[0] === 'matches' && seg[2] === 'offer' && seg.length === 3 && method === 'POST') {
+    const m = s.matches.find((x) => x.id === seg[1]); if (m) m.offer_status = 'pending';
+    return { partnership: matchDetail(seg[1], role)?.partnership };
+  }
+  if (seg[0] === 'matches' && seg[2] === 'offer' && seg[3] === 'resend' && method === 'POST') return { partnership: matchDetail(seg[1], role)?.partnership };
+  if (seg[0] === 'matches' && seg[2] === 'rescore' && method === 'POST') {
+    const m = s.matches.find((x) => x.id === seg[1]);
+    if (m) { m.score_state = 'computing'; setTimeout(() => { m.score_state = 'ready'; m.fit_score = Math.floor(60 + Math.random() * 35); }, 1800); }
+    return { ok: true };
+  }
+  if (seg[0] === 'matches' && seg[2] === 'script' && seg.length === 3 && method === 'GET') return { script: SCRIPT, approved: false, model: 'mock' };
+  if (seg[0] === 'matches' && seg[2] === 'script' && seg.length === 3 && method === 'POST') return { script: SCRIPT, approved: false, model: 'mock' };
+  if (seg[0] === 'matches' && seg[3] === 'approve' && method === 'POST') return { script: SCRIPT, approved: true, model: 'mock' };
+
+  if (method === 'GET' && path === 'campaigns') return s.campaigns;
+  if (method === 'PATCH' && seg[0] === 'campaigns') {
+    const c = s.campaigns.find((x) => x.id === seg[1]);
+    if (c) Object.assign(c, body);
+    return c;
+  }
+
+  if (method === 'GET' && path === 'analytics' && role === 'artist') {
+    return {
+      social: s.social,
+      posts: s.posts,
+      offer_stats: offerStats(s.offers),
+      campaigns: [...s.campaigns, ...s.pastCampaigns].map((c) => ({
+        id: c.id, name: c.name, brand: c.brand || c.brand_name || 'Brandco', dates: c.dates || 'Dec 2026', status: c.stage || c.status,
+        payment: c.payment ?? c.budget ?? 0, deliverables: c.deliverables ?? 2, views: c.views ?? 52000, likes: c.likes ?? 3900, comments: c.comments ?? 180,
+        shares: c.shares ?? 240, engagement_rate: c.engagement_rate ?? 7.2, earnings: c.earnings ?? c.payment ?? 0,
+      })),
+    };
+  }
+
+  if (method === 'PUT' && seg[0] === 'me' && seg[1] === 'social' && seg[2]) {
+    const acc = s.social[seg[2]];
+    if (acc) acc.connected = !!body?.connected;
+    return { __patch: { social: s.social } };
+  }
+
+  if (method === 'GET' && path === 'analytics') {
+    const months = ['Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return { total: 23000, series: months.map((m, i) => ({ month: m, value: 4000 * (i + 1) })), stats: { contacts: 12, outreach: 5, avg_fit: 86, campaigns: s.campaigns.length }, recent: s.matches };
+  }
+
+  if (method === 'POST' && path === 'briefs') {
+    const n = s.campaigns.length + 1;
+    const id = `b${n}`;
+    const camp = {
+      id: `c${n}`, name: body.goal, budget: body.budget, stage: 'prospecting', brief_id: id, goal: body.goal,
+      target_genre: body.target_genre, target_audience_size: body.target_audience_size, created_at: now(),
+      fit_score: null, computing: true, avatars: [], artist_count: 0, offers: 0, accepted_artist: null, script_status: null,
+    };
+    store.brand.campaigns.unshift(camp);
+    return { brief: { id, goal: body.goal, budget: body.budget, target_genre: body.target_genre, target_audience_size: body.target_audience_size, created_at: now() }, campaign_id: camp.id, match_count: 0 };
+  }
+
+  if (method === 'PUT' && path === 'me') return { __patch: { name: body.name, email: body.email, company: body.company } };
+  if (method === 'PUT' && path === 'me/settings') return { __patch: { settings: body } };
+  if (method === 'POST' && path === 'me/avatar') return { __patch: {} };
+  if (method === 'PUT' && path === 'artist/setup') return { __patch: { needs_setup: false, name: body.name, persona: body } };
+
+  return {};
+}
+
+export const GENRE_LIST = GENRES;

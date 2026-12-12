@@ -11,8 +11,8 @@ import { Wordmark, ZephyrMark } from './brand';
 
 const NAV = [
   { key: 'dashboard', href: '/dashboard/', label: 'Dashboard', icon: LayoutDashboard, roles: ['brand', 'artist'] },
-  { key: 'analytics', href: '/analytics/', label: 'Analytics', icon: ChartNoAxesColumnIncreasing, roles: ['brand'] },
-  { key: 'matches', href: '/matches/', label: 'Matches', icon: Blend, roles: ['brand', 'artist'] },
+  { key: 'analytics', href: '/analytics/', label: 'Analytics', icon: ChartNoAxesColumnIncreasing, roles: ['brand', 'artist'] },
+  { key: 'matches', href: '/matches/', label: 'Matches', artistLabel: 'Opportunities', icon: Blend, roles: ['brand', 'artist'] },
   { key: 'campaigns', href: '/campaigns/', label: 'Campaigns', icon: Megaphone, roles: ['brand', 'artist'] },
   { key: 'account', href: '/account/', label: 'Account', icon: User, roles: ['brand', 'artist'] },
 ];
@@ -21,6 +21,7 @@ export const Sidebar = ({ collapsed, onToggle }) => {
   const { profile } = useAuth();
   const pathname = usePathname() || '';
   const items = NAV.filter((i) => i.roles.includes(profile?.role || 'brand'));
+  const labelOf = (item) => (profile?.role === 'artist' && item.artistLabel ? item.artistLabel : item.label);
 
   return (
     <aside
@@ -58,15 +59,15 @@ export const Sidebar = ({ collapsed, onToggle }) => {
                 strokeWidth={1.6}
                 aria-hidden="true"
               />
-              {!collapsed && <span>{item.label}</span>}
-              {collapsed && <span className="sr-only">{item.label}</span>}
+              {!collapsed && <span>{labelOf(item)}</span>}
+              {collapsed && <span className="sr-only">{labelOf(item)}</span>}
             </Link>
           );
           return collapsed ? (
             <Tooltip key={item.key}>
               <TooltipTrigger asChild>{link}</TooltipTrigger>
               <TooltipContent side="right" className="rounded-[6px] border border-z-border-strong bg-z-s3 font-display text-[13px] text-z-text">
-                {item.label}
+                {labelOf(item)}
               </TooltipContent>
             </Tooltip>
           ) : (

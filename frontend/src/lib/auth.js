@@ -4,10 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { useQueryClient } from '@tanstack/react-query';
 import { api, errMsg } from './api';
 import { getSupabase } from './supabase';
+import { DEMO_MODE } from './demo';
 
 const AuthCtx = createContext(null);
 
-export function AuthProvider({ children }) {
+function RealAuthProvider({ children }) {
   const qc = useQueryClient();
   const [session, setSession] = useState(undefined); // undefined = still resolving
   const [profile, setProfile] = useState(null);
@@ -124,3 +125,67 @@ export function useAuth() {
 
 /** Where a signed-in user belongs. */
 export const homeFor = (profile) => (profile?.needs_setup ? '/setup/' : '/dashboard/');
+
+/** Demo mode (NEXT_PUBLIC_DEMO_MODE=true): mock profiles and a role switch, no login. */
+const KEY = 'zephyr-mock-role';
+
+const BASE_PROFILES = {
+  brand: {
+    id: 'mock-brand-1', name: 'Alex Rivera', email: 'alex@brandco.test', company: 'Brandco',
+    role: 'brand', avatar_url: null,
+    settings: { email_notifications: true, compact_table: false, currency: 'EUR' },
+    setup_complete: true, profile_views: 0, needs_setup: false, persona: null,
+  },
+  artist: {
+    id: 'mock-artist-1', name: 'Mara Vale', email: 'mara@indie.test', company: 'Independent',
+    role: 'artist', avatar_url: null,
+    settings: { email_notifications: true, compact_table: false, currency: 'EUR' },
+    setup_complete: true, profile_views: 482, needs_setup: false,
+    persona: { genre: 'Indie', audience_size: 250000, engagement_rate: 6.4, bio: 'Indie singer-songwriter.', location: 'Lisbon, PT' },
+  },
+};
+
+function DemoAuthProvider({ children }) {
+  const [role, setRole] = useState('brand');
+  const [overrides, setOverrides] = useState({});
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(KEY);
+    if (saved === 'artist' || saved === 'brand') setRole(saved);
+  }, []);
+
+  const profile = useMemo(() => ({ ...BASE_PROFILES[role], ...overrides }), [role, overrides]);
+
+  const switchRole = useCallback((next) => {
+    const r = next === 'artist' || next === 'brand' ? next : role === 'brand' ? 'artist' : 'brand';
+    window.localStorage.setItem(KEY, r);
+    // Full reload: every page's query cache is keyed without role, so a hard nav guarantees
+    // every panel refetches against the new mock profile instead of showing stale data.
+    window.location.href = '/dashboard/';
+  }, [role]);
+
+  const setProfile = useCallback((patch) => setOverrides((o) => ({ ...o, ...patch })), []);
+
+  const value = useMemo(() => ({
+    session: { mock: true },
+    profile,
+    bootError: null,
+    loading: false,
+    role,
+    switchRole,
+    signIn: async () => profile,
+    signUp: async () => profile,
+    signOut: async () => {},
+    loadProfile: async () => profile,
+    setProfile,
+    setSession: () => {},
+  }), [profile, role, switchRole, setProfile]);
+
+  return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
+}
+
+/** Picks the demo or the real provider once, at build time. */
+export function AuthProvider(props) {
+  return DEMO_MODE ? <DemoAuthProvider {...props} /> : <RealAuthProvider {...props} />;
+}
+
