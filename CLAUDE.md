@@ -15,6 +15,51 @@ Team entry for Hackstage (Global Records Group entertainment hackathon, Buchares
 
 **Out of scope (cut):** consumer social app; OAuth scraping of private watch/listening history; AI agent that auto-posts to platforms; content production or hosting.
 
+## Required changes to the existing MVP (from team notebook, 12 Dec 2026)
+Apply these to the current build now. Items marked "confirm" are unclear in the handwritten notes.
+
+**Brand account: dashboard**
+- Keep campaigns, but clicking the campaigns card opens a pop-up window with active campaigns and past campaigns.
+- Remove the Artists section.
+- Add a budget view: clicking it shows expenses and budget per month.
+- Remove the Offers section.
+- Add a creators leaderboard, with an upgrade prompt.
+- Sales view: total revenue per campaign, costs, total creators, new customers per creator, quarter progress.
+- Retention rate / "CERN" metric (confirm: possibly CPM).
+
+**Brand account: sidebar, layout and design**
+- Sidebar hides automatically and only shows when the cursor is over it.
+- Lighter theme. The current layout is very large, has too much empty space, and feels generic and static. Tighten it.
+- Remove the Account item from the sidebar.
+- Campaigns: remove, or bring over the sales view and other items here (confirm which).
+
+**Creator account: dashboard**
+- Earnings.
+- Campaigns: make offers and accepted rate, active campaigns, offers received (confirm: "row"), past campaigns.
+- Remove the AVG list score (confirm: "AVG lit").
+- Posts analytics.
+
+**Analytics (both accounts)**
+- Campaign performance moves into a new window showing campaign metrics. Remove it from the main view.
+- Make sure the Analytics tab lets the user choose which platform to view.
+
+**Matches**
+- Remove the Matches section (both accounts). The earlier "remove or change" note was crossed out.
+
+**Account**
+- Add a link social button.
+
+**Gaps: not built yet, needed**
+- Selection criteria for creators.
+- How creators are attached to a brand or campaign.
+- Working login and sign-up.
+- A structured AI prompt that scores creators against the criteria and decides which creators to shortlist from.
+- AI API integration.
+
+**Conflicts to resolve with Edmond**
+- Notes now require separate Brand and Creator accounts in the MVP. The "Future features" section lists three account types as post-MVP. Decide which one wins before building.
+- Campaigns: the dashboard note says keep, the analytics note says remove or bring over, and the later page says to be removed. Confirm the final decision.
+
 ## Demo (3 minutes, no slides)
 - 0:00–0:30 hook: agencies match briefs by hand over spreadsheets and WhatsApp.
 - 0:30–2:00 live: paste a brief (e.g. energy drink, 18–24 hip-hop/urban fans in Romania, €30k) → ranked artists with overlap reasoning → "Generate Campaign & UGC Concepts" → "Send Offer" → live email.
