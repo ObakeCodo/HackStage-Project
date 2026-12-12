@@ -18,9 +18,9 @@
 
 ## 🎯 The Problem & Positioning
 
-Entertainment groups and talent rosters—such as **Global Records**, **The Drop**, **WBT (We Believe in Talents)**, **Selly Media Network**, **Beach, Please! / Nibiru**, and **Vidra Productions**—manage hundreds of artists, creators, festival activations, and commercial film properties[cite: 3, 10, 20]. Today, matching a brand brief to the right talent, verifying cross-platform audience overlap, negotiating deliverables, and collecting paid-ad codes happens manually across spreadsheets and WhatsApp groups[cite: 6, 10].
+Entertainment groups and talent rosters—such as **Global Records**, **The Drop**, **WBT (We Believe in Talents)**, **Selly Media Network**, **Beach, Please! / Nibiru**, and **Vidra Productions**—manage hundreds of artists, creators, festival activations, and commercial film properties. Today, matching a brand brief to the right talent, verifying cross-platform audience overlap, negotiating deliverables, and collecting paid-ad codes happens manually across spreadsheets and WhatsApp groups.
 
-**This MVP is an automated B2B brokerage layer** sitting directly between **Brand Budgets** and **Label/Agency Talent Rosters**—built for **Challenge 03 (Brand Partnerships)** with a native bridge to the **Jackpot Track (Automated UGC for Artists)**[cite: 3, 20].
+**This MVP is an automated B2B brokerage layer** sitting directly between **Brand Budgets** and **Label/Agency Talent Rosters**—built for **Challenge 03 (Brand Partnerships)** with a native bridge to the **Jackpot Track (Automated UGC for Artists)**.
 
 ---
 
@@ -28,10 +28,10 @@ Entertainment groups and talent rosters—such as **Global Records**, **The Drop
 
 | Module | What It Does | Why It Matters |
 | :--- | :--- | :--- |
-| **🪪 Unified Audience Persona Card** | Ingests public profile signals (Spotify Artist & TikTok/IG handles, monthly listeners, top cities, engagement rates, music genre embeddings, brand safety)[cite: 3]. | Replaces vanity follower counts with verified audience-to-brand affinity[cite: 3, 11]. |
-| **🧠 Semantic Brief Matcher & Bundle Builder** | Takes a campaign brief (product, target audience, budget), scores and ranks talent or multi-tier packages (e.g., *1 headliner + 5 WBT creators + 1 festival/resort activation*), explains overlap, and drafts outreach emails[cite: 3, 20]. | Cuts agency campaign packaging from ~14 days down to seconds[cite: 11, 21]. |
-| **🎬 Automated UGC Script & Storyboard Generator** *(Jackpot Bridge)* | Generates **3 ready-to-shoot TikTok/Reels UGC scripts + visual storyboards** blending the artist's latest track with the brand's product upon match[cite: 3, 20]. | Bridges Challenge 03 with automated artist/song content creation[cite: 3, 20]. |
-| **🔐 1-Click Spark / Partnership Code Vault** | Talent/manager portal to accept the deal card, submit the video link + **TikTok Spark Ad / Meta Partnership code**, and unlock payout/UTM tracking—triggered via live email[cite: 3, 4]. | Enables instant paid amplification without risky social account auto-posting[cite: 3, 11]. |
+| **🪪 Unified Audience Persona Card** | Ingests public profile signals (Spotify Artist & TikTok/IG handles, monthly listeners, top cities, engagement rates, music genre embeddings, brand safety). | Replaces vanity follower counts with verified audience-to-brand affinity. |
+| **🧠 Semantic Brief Matcher & Bundle Builder** | Takes a campaign brief (product, target audience, budget), scores and ranks talent or multi-tier packages (e.g., *1 headliner + 5 WBT creators + 1 festival/resort activation*), explains overlap, and drafts outreach emails. | Cuts agency campaign packaging from ~14 days down to seconds. |
+| **🎬 Automated UGC Script & Storyboard Generator** *(Jackpot Bridge)* | Generates **3 ready-to-shoot TikTok/Reels UGC scripts + visual storyboards** blending the artist's latest track with the brand's product upon match. | Bridges Challenge 03 with automated artist/song content creation. |
+| **🔐 1-Click Spark / Partnership Code Vault** | Talent/manager portal to accept the deal card, submit the video link + **TikTok Spark Ad / Meta Partnership code**, and unlock payout/UTM tracking—triggered via live email. | Enables instant paid amplification without risky social account auto-posting. |
 
 ---
 
