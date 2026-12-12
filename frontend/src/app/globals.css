@@ -1,0 +1,135 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Zephyr tokens — sampled from the locked reference sheets */
+    --z-canvas: #0a0b0c;
+    --z-sidebar: #14181b;
+    --z-surface-1: #15191c;
+    --z-surface-2: #181c1f;
+    --z-surface-3: #1a1e22;
+    --z-surface-4: #23282c;
+    --z-input: #1b1f23;
+    --z-border: #2a2f33;
+    --z-border-strong: #383d42;
+    --z-divider: #262b2f;
+
+    --z-text: #f4f6f5;
+    --z-text-2: #c9cdd0;
+    --z-text-3: #8e9499;
+    --z-text-4: #6b7176;
+
+    --z-green: #4cc274;
+    --z-green-hover: #5ccf83;
+    --z-green-soft: #6a9c76;
+    --z-green-soft-hover: #78aa84;
+    --z-green-live: #73ca8d;
+    --z-pill-green: #7a9c81;
+    --z-green-ink: #0b2a16;
+    --z-green-tint: rgba(106, 156, 118, 0.16);
+    --z-green-chip: #8fc29b;
+    --z-on-green: #07140d;
+
+    --z-gold: #cfad5a;
+    --z-on-gold: #15120a;
+
+    --z-pill-gray: #868a90;
+    --z-pill-gray-2: #9a9ea3;
+    --z-on-gray: #121417;
+
+    --z-error-bg: rgba(220, 38, 38, 0.1);
+    --z-error-border: rgba(220, 38, 38, 0.26);
+    --z-error-text: #f29393;
+    --z-danger: #ef7d7d;
+
+    --z-ring: rgba(76, 194, 116, 0.4);
+    --z-overlay: rgba(0, 0, 0, 0.48);
+    --z-vault-glow: 0 0 64px 4px rgba(46, 170, 98, 0.26);
+    --z-green-strong: #1fa855;
+    --z-green-strong-hover: #23b65d;
+    --z-auth-glow: 0 0 70px -6px rgba(46, 170, 98, 0.22);
+    --z-glow: 0 0 0 1px rgba(106, 156, 118, 0.28), 0 0 34px 2px rgba(76, 194, 116, 0.16);
+
+    /* shadcn bridge (dark) */
+    --background: 200 9% 4%;
+    --foreground: 150 10% 96%;
+    --card: 206 13% 10%;
+    --card-foreground: 150 10% 96%;
+    --popover: 206 13% 10%;
+    --popover-foreground: 150 10% 96%;
+    --primary: 141 49% 53%;
+    --primary-foreground: 148 48% 5%;
+    --secondary: 206 11% 15%;
+    --secondary-foreground: 150 10% 96%;
+    --muted: 206 11% 15%;
+    --muted-foreground: 205 5% 58%;
+    --accent: 206 10% 16%;
+    --accent-foreground: 150 10% 96%;
+    --destructive: 0 72% 51%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 207 9% 18%;
+    --input: 207 9% 20%;
+    --ring: 141 49% 53%;
+    --chart-1: 134 19% 51%;
+    --chart-2: 141 49% 53%;
+    --chart-3: 43 56% 58%;
+    --chart-4: 205 5% 58%;
+    --chart-5: 0 0% 98%;
+    --radius: 0.625rem;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    background: var(--z-canvas);
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background: var(--z-canvas);
+    color: var(--z-text);
+    font-family: var(--font-inter), ui-sans-serif, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: rgba(106, 156, 118, 0.45);
+    color: #ffffff;
+  }
+
+  :focus-visible {
+    outline: none;
+  }
+
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+}
+
+@layer components {
+  /* The single, small focal glow per page */
+  .z-glow {
+    box-shadow: var(--z-glow);
+  }
+
+  .z-label {
+    @apply font-display text-[13px] font-medium uppercase tracking-[0.06em] text-z-t3;
+  }
+
+  .z-field {
+    @apply h-10 w-full rounded-[8px] border border-z-border-strong bg-z-s2 px-3.5 font-sans text-[15px] text-z-text placeholder:text-z-t4 shadow-none transition-[border-color,box-shadow] duration-150 focus-visible:border-[#4f7a5b] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--z-ring)] focus-visible:ring-offset-0 aria-[invalid=true]:border-z-err-border;
+  }
+
+  .z-focus {
+    @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--z-ring)] focus-visible:ring-offset-0;
+  }
+}

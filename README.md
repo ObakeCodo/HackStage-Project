@@ -1,48 +1,40 @@
-<div align="center">
+# Zephyr
 
-# 🎵 Hackstage Challenge 03
-### AI-Powered B2B Brand-to-Artist Matchmaking & Campaign Broker
+B2B platform that matches brands and agencies with artists for sponsored campaigns.
+Brands create a brief, get AI Fit Scores (0-100) for real artists who completed setup, send a partnership offer
+(email with a ZPH code and a private vault link), and generate a 4-part UGC script once the artist accepts.
 
-[![Hackstage 2026](https://img.shields.io/badge/Hackstage_2026-Challenge_03-8A2BE2?style=for-the-badge)](https://hackstage.ro)
-[![Jackpot Bridge](https://img.shields.io/badge/Jackpot_Track-Automated_UGC-FF1493?style=for-the-badge)](#core-mvp-features)
-[![Build Window](https://img.shields.io/badge/Build-24h_Fresh_Start-00C853?style=for-the-badge)](#24-hour-hackathon-execution-plan)
-[![Stack](https://img.shields.io/badge/Stack-Next.js_%7C_FastAPI_%7C_OpenRouter-111827?style=for-the-badge)](#tech-stack--architecture)
+- Frontend: Next.js 15 (App Router, static export), Tailwind, shadcn/ui, React Query, Supabase JS (auth session)
+- Backend: FastAPI, asyncpg -> Supabase Postgres (`zephyr` schema, auto-migrated on startup), Supabase Auth (JWT verified via JWKS)
+- AI: OpenRouter with fallback DeepSeek -> Mistral -> Claude
+- Email: Resend
 
-*Turning multi-week agency spreadsheet & WhatsApp negotiations into a 60-second AI-matched, Spark-ready brand sponsorship workflow.*
+## Run locally
 
-[Core Features](#-core-mvp-features) • [Architecture](#-tech-stack--architecture) • [24h Build Plan](#-24-hour-hackathon-execution-plan) • [Demo Flow](#-3-minute-live-stage-demo-flow) • [Quickstart](#-local-setup--running)
+```bash
+# backend
+cd backend
+cp .env.example .env          # fill in the values
+pip install -r requirements.txt
+uvicorn server:app --host 0.0.0.0 --port 8001 --reload
 
-</div>
+# frontend (new terminal)
+cd frontend
+cp .env.example .env.local    # REACT_APP_BACKEND_URL=http://localhost:8001
+yarn install
+yarn dev                      # http://localhost:3000
+```
 
----
+## Environment variables
 
-## 🎯 The Problem & Positioning
+Backend (`backend/.env`): `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL`,
+`SUPABASE_POOLER_HOST` (optional), `OPENROUTER_API_KEY`, `RESEND_API_KEY`, `RESEND_FROM` (optional),
+`EMAIL_SANDBOX_INBOX`, `PUBLIC_APP_URL`, `CORS_ORIGINS`.
 
-Entertainment groups and talent rosters—such as **Global Records**, **The Drop**, **WBT (We Believe in Talents)**, **Selly Media Network**, **Beach, Please! / Nibiru**, and **Vidra Productions**—manage hundreds of artists, creators, festival activations, and commercial film properties. Today, matching a brand brief to the right talent, verifying cross-platform audience overlap, negotiating deliverables, and collecting paid-ad codes happens manually across spreadsheets and WhatsApp groups.
+Frontend (`frontend/.env.local`): `REACT_APP_BACKEND_URL`.
 
-**This MVP is an automated B2B brokerage layer** sitting directly between **Brand Budgets** and **Label/Agency Talent Rosters**—built for **Challenge 03 (Brand Partnerships)** with a native bridge to the **Jackpot Track (Automated UGC for Artists)**.
+## Email delivery note
 
----
-
-## ✨ Core MVP Features
-
-| Module | What It Does | Why It Matters |
-| :--- | :--- | :--- |
-| **🪪 Unified Audience Persona Card** | Ingests public profile signals (Spotify Artist & TikTok/IG handles, monthly listeners, top cities, engagement rates, music genre embeddings, brand safety). | Replaces vanity follower counts with verified audience-to-brand affinity. |
-| **🧠 Semantic Brief Matcher & Bundle Builder** | Takes a campaign brief (product, target audience, budget), scores and ranks talent or multi-tier packages (e.g., *1 headliner + 5 WBT creators + 1 festival/resort activation*), explains overlap, and drafts outreach emails. | Cuts agency campaign packaging from ~14 days down to seconds. |
-| **🎬 Automated UGC Script & Storyboard Generator** *(Jackpot Bridge)* | Generates **3 ready-to-shoot TikTok/Reels UGC scripts + visual storyboards** blending the artist's latest track with the brand's product upon match. | Bridges Challenge 03 with automated artist/song content creation. |
-| **🔐 1-Click Spark / Partnership Code Vault** | Talent/manager portal to accept the deal card, submit the video link + **TikTok Spark Ad / Meta Partnership code**, and unlock payout/UTM tracking—triggered via live email. | Enables instant paid amplification without risky social account auto-posting. |
-
----
-
-## 🛠️ Tech Stack & Architecture
-
-```mermaid
-flowchart LR
-    A[Brand Portal<br/>Next.js / Tailwind] -->|Campaign Brief| B[Backend API<br/>FastAPI / Express]
-    B --> C[(SQLite / Supabase<br/>Seeded RO Roster)]
-    B --> D{OpenRouter / Kilo<br/>Fallback Router}
-    D -->|Fast Scoring & JSON| E[DeepSeek V4.1 Flash / Mistral]
-    D -->|Creative & Pitches| F[Claude]
-    B -->|Live Offer Email| G[Resend / Nodemailer]
-    G -->|1-Click Deal Link| H[Talent / Label Portal<br/>Spark Code Vault]
+Without a verified sending domain, Resend only delivers to the Resend account owner's inbox, so every email is routed
+to `EMAIL_SANDBOX_INBOX`. After verifying a domain in Resend, set `RESEND_FROM` to an address on that domain and clear
+`EMAIL_SANDBOX_INBOX` to email artists and brands directly.

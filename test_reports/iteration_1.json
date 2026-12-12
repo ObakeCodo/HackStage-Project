@@ -1,0 +1,85 @@
+{
+  "summary": "Backend (backend_test.py + backend_resume.py, 80+ checks incl. role gating, isolation, brief/AI scoring, offer+email, vault accept, UGC script, campaign patch, analytics, forgot, avatar) all pass. UI e2e via Playwright covered auth, role routing, brand/artist dashboards, create brief, matches, drawer, send/resend offer, vault (invalid/accept/decline-cancel), campaigns kanban + edit, UGC generate/regenerate/approve, analytics, account tabs, forgot/reset, sidebar collapse, mobile. Found and fixed 2 real UI bugs (campaign Edit auto-submit; artist edit-profile genre not prefilled). Test data created by me (5 test users + their briefs/matches/campaigns/partnerships) was deleted by id; QA accounts untouched.",
+  "backend_issues": {
+    "critical_bugs": [],
+    "flaky_endpoints": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "CampaignDrawer (Edit campaign)",
+        "issue": "FIXED: clicking 'Edit campaign' instantly submitted the form (button type=button swapped in-place to type=submit during same click), firing PATCH + 'Campaign updated' toast and exiting edit mode, so editing was impossible. Fixed by adding key props to the Cancel/Save/Edit footer buttons in /app/frontend/src/components/zephyr/campaign-drawer.jsx. Check other drawers/forms that swap a type=button for a type=submit at the same position.",
+        "selector": "[data-testid='campaign-drawer-edit-button']",
+        "fix_priority": "HIGH (fixed)"
+      },
+      {
+        "component": "Artist setup page in edit mode (/setup/?edit=1)",
+        "issue": "FIXED: genre Select displayed placeholder and form value became '' (Radix Select emitted onValueChange('')) so Save failed with 'Pick your main genre' even though persona genre exists. Fixed in /app/frontend/src/app/setup/page.js by ignoring empty onValueChange and using functional setState. Verified save -> toast + redirect to /account/.",
+        "selector": "[data-testid='artist-setup-genre-select']",
+        "fix_priority": "HIGH (fixed)"
+      },
+      {
+        "component": "Forgot password page",
+        "issue": "Submit button uses data-testid 'reset-password-submit-button' (naming copy of reset page) instead of a forgot-password-* id. Cosmetic/testability only.",
+        "selector": "[data-testid='reset-password-submit-button']",
+        "fix_priority": "LOW"
+      },
+      {
+        "component": "Sidebar account popover",
+        "issue": "Popover 'Log out' row visually overlaps the 'Collapse' button text beneath it when open (desktop 1920x1080).",
+        "selector": "[data-testid='sidebar-account-popover']",
+        "fix_priority": "LOW"
+      },
+      {
+        "component": "Mobile (390px) layout",
+        "issue": "Sidebar is icon-only (OK) but dashboard recent-matches names are truncated to 'T..', and on matches page search placeholder is lost and 'All genres'/'Available now' pills wrap onto two lines.",
+        "selector": "[data-testid='matches-search-bar'], [data-testid='recent-activity']",
+        "fix_priority": "LOW"
+      },
+      {
+        "component": "Vault decline dialog",
+        "issue": "Screenshot captured mid-animation showed the confirmation dialog overlapping the Fit Score badge with low opacity; not re-verified after animation settled (could not re-test since vault token had been consumed by accept). Please eyeball it.",
+        "selector": "[data-testid='vault-decline-dialog']",
+        "fix_priority": "LOW"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {
+        "flow": "Analytics / campaign budget currency",
+        "issue": "Budgets are stored as unit-less numbers and only re-labelled by the currency setting (EUR<->RON), so switching currency changes the symbol but not the value (e.g. RON 8,000 for a brief entered as EUR 5,000/7,000). Fine for MVP but worth noting.",
+        "affected_selectors": ["[data-testid='analytics-total']"]
+      },
+      {
+        "flow": "Campaign card avatar stack",
+        "issue": "Card/drawer avatar stack shows up to 3 matched artists (T, MV, TA) even after one artist accepted; arguably should show the accepted artist.",
+        "affected_selectors": ["[data-testid='campaign-drawer-avatars']"]
+      }
+    ]
+  },
+  "passed_tests": [
+    "Auth: unauth /dashboard -> /login; invalid creds inline error (auth-error); password visibility toggle present; brand signup -> /dashboard; artist signup -> /setup -> /dashboard; logout via account popover",
+    "Role routing: brand nav has Analytics, artist nav doesn't; artist /analytics -> /dashboard; artist GET /api/analytics & POST /api/briefs 403; brand B GET match / PATCH campaign / offer / script / rescore -> 404; unauth /api/me 401",
+    "Brand dashboard 2x2 bento + recent matches with score badge + status pill; empty state for brand without briefs; Create brief modal validation + cancel + create",
+    "AI Fit Scores computed in background (0-100 + reason) for real artists; matches search/genre/available filters; drawer shows genre/audience/past campaigns/bio",
+    "Send offer -> ZPH-xxxx code, masked email, sandbox note, status reviewing, resend works; email_sent_at set, no email_error",
+    "Vault: bogus/no token -> 'This link isn't valid'; valid token shows brand/campaign/score/code; decline asks confirmation and cancel works; accept -> status accepted persists; no sidebar/nav",
+    "After accept: campaign -> In progress with artist, match matched; script POST before accept 409; UGC script 4 parts generated by AI, regenerate resets approval, approve persists after reload",
+    "Campaigns kanban counts, drawer, edit name/budget/stage moves card (after fix); artist read-only view (no edit button)",
+    "Analytics: total = sum of budgets, 6-month chart, KPI strip, recent activity",
+    "Account: avatar upload, name/company save persists, general settings (email notif, compact, currency) persist after reload; artist 'Edit artist profile' (after fix)",
+    "Forgot password generic message + rate limit 429; reset-password without token shows invalid state; 404 page; sidebar collapse persists on reload",
+    "No console errors (other than webpack-hmr websocket 502 in preview and expected 404/400 from negative tests)"
+  ],
+  "test_report_links": ["/app/backend_test.py", "/app/backend_resume.py"],
+  "success_percentage": "backend: 100%, frontend: ~95% (2 real bugs found and fixed; remaining are minor design notes)",
+  "updated_files": [
+    "/app/backend_test.py",
+    "/app/backend_resume.py",
+    "/app/frontend/src/components/zephyr/campaign-drawer.jsx",
+    "/app/frontend/src/app/setup/page.js"
+  ],
+  "action_item_for_main_agent": "1) Review/keep my two small fixes (campaign-drawer.jsx button keys; setup/page.js genre Select onValueChange guard). 2) Audit other places where a type=button is swapped for a type=submit at the same position in a <form> (same auto-submit bug class). 3) Optional polish: popover/Collapse overlap, mobile truncation on dashboard/matches, forgot-password submit testid rename, avatar stack shows accepted artist only. 4) Not verified: inbox receipt of emails (sandbox), vault Decline confirm path (only cancel tested), reset-password with a valid token.",
+  "should_call_test_agent_after_fix": "false",
+  "should_main_agent_test_itself": "true"
+}

@@ -1,0 +1,803 @@
+"""Zephyr API — FastAPI + Supabase (Auth + Postgres `zephyr` schema) + OpenRouter + Resend."""
+import asyncio
+import logging
+import math
+import os
+import secrets
+import time
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Literal, Optional
+
+from dotenv import load_dotenv
+
+ROOT_DIR = Path(__file__).parent
+load_dotenv(ROOT_DIR / ".env")
+
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, File, HTTPException, Request, UploadFile  # noqa: E402
+from pydantic import BaseModel, EmailStr, Field  # noqa: E402
+from starlette.middleware.cors import CORSMiddleware  # noqa: E402
+
+import ai_service as ai  # noqa: E402
+import auth  # noqa: E402
+import db  # noqa: E402
+import email_service as mail  # noqa: E402
+from constants import GENRES  # noqa: E402
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+log = logging.getLogger("zephyr")
+
+app = FastAPI(title="Zephyr API")
+api = APIRouter(prefix="/api")
+
+Brand = Depends(auth.require_role("brand"))
+Artist = Depends(auth.require_role("artist"))
+AnyUser = Depends(auth.current_profile)
+
+# ---------------- helpers ----------------
+_hits: dict[str, list[float]] = {}
+
+
+def rate_limit(key: str, limit: int, window: float):
+    now = time.time()
+    arr = [t for t in _hits.get(key, []) if now - t < window]
+    if len(arr) >= limit:
+        raise HTTPException(status_code=429, detail="Too many attempts — try again in a minute")
+    arr.append(now)
+    _hits[key] = arr
+
+
+def client_ip(request: Request) -> str:
+    return (request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+            or (request.client.host if request.client else "unknown"))
+
+
+def U(v) -> uuid.UUID:
+    try:
+        return v if isinstance(v, uuid.UUID) else uuid.UUID(str(v))
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=404, detail="Not found")
+
+
+def mask_email(e: str | None) -> str:
+    if not e or "@" not in e:
+        return ""
+    local, dom = e.split("@", 1)
+    return f"{local[0]}{'*' * max(2, len(local) - 1)}@{dom}"
+
+
+PROFILE_FIELDS = ("id", "name", "email", "company", "role", "avatar_url", "settings", "setup_complete", "profile_views")
+
+
+async def fresh(row) -> dict:
+    prof = db.ser(row)
+    auth.cache_profile(prof)
+    return await profile_out(prof)
+
+
+async def profile_out(p: dict) -> dict:
+    out = {k: p.get(k) for k in PROFILE_FIELDS}
+    out["needs_setup"] = p["role"] == "artist" and not p.get("setup_complete")
+    out["persona"] = None
+    if p["role"] == "artist":
+        out["persona"] = db.ser(await db.fetchrow("select * from zephyr.artist_personas where artist_id=$1", U(p["id"])))
+    return out
+
+
+# ---------------- models ----------------
+class SignupIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=72)
+    role: Literal["brand", "artist"]
+
+
+class ForgotIn(BaseModel):
+    email: EmailStr
+
+
+class ProfileIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    email: EmailStr
+    company: str = Field(default="", max_length=80)
+
+
+class SettingsIn(BaseModel):
+    email_notifications: bool
+    compact_table: bool
+    currency: Literal["EUR", "RON"]
+
+
+class SetupIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    genre: str
+    audience_size: int = Field(ge=0, le=1_000_000_000)
+    engagement_rate: float = Field(ge=0, le=100)
+    bio: str = Field(default="", max_length=280)
+    location: str = Field(default="", max_length=80)
+
+
+class BriefIn(BaseModel):
+    goal: str = Field(min_length=3, max_length=120)
+    budget: float = Field(gt=0, le=1_000_000_000)
+    target_genre: str
+    target_audience_size: int = Field(ge=0, le=1_000_000_000)
+
+
+class CampaignPatch(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=1, max_length=120)
+    budget: Optional[float] = Field(default=None, ge=0, le=1_000_000_000)
+    stage: Optional[Literal["prospecting", "in_progress", "live", "completed"]] = None
+
+
+class VaultRespond(BaseModel):
+    action: Literal["accept", "decline"]
+
+
+# ---------------- lifecycle ----------------
+@app.on_event("startup")
+async def startup():
+    await db.init_pool()
+    await auth.ensure_avatar_bucket()
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    await db.close_pool()
+
+
+# ---------------- public ----------------
+@api.get("/")
+async def root():
+    return {"app": "zephyr", "ok": True}
+
+
+@api.get("/health")
+async def health():
+    ok = await db.fetchval("select 1")
+    return {"ok": ok == 1}
+
+
+@api.get("/config")
+async def config():
+    return {"supabase_url": auth.supabase_url(), "supabase_anon_key": os.environ.get("SUPABASE_ANON_KEY", ""),
+            "genres": GENRES}
+
+
+@api.get("/genres")
+async def genres():
+    return GENRES
+
+
+# ---------------- auth ----------------
+@api.post("/auth/signup")
+async def signup(body: SignupIn, request: Request):
+    rate_limit(f"signup:{client_ip(request)}", 8, 600)
+    email = body.email.lower().strip()
+    name = auth.name_from_email(email)
+    user = await auth.admin_create_user(email, body.password, body.role, name)
+    await db.execute(
+        "insert into zephyr.profiles (id, name, email, role) values ($1,$2,$3,$4) on conflict (id) do nothing",
+        U(user["id"]), name, email, body.role)
+    return {"ok": True, "role": body.role}
+
+
+@api.post("/auth/forgot")
+async def forgot(body: ForgotIn, request: Request):
+    email = body.email.lower().strip()
+    rate_limit(f"forgot:{email}", 1, 60)
+    rate_limit(f"forgot-ip:{client_ip(request)}", 6, 600)
+    row = await db.fetchrow("select * from zephyr.profiles where lower(email)=$1", email)
+    if row:
+        token = await auth.admin_recovery_token(email)
+        if token:
+            url = f"{mail.app_url(request)}/reset-password/?token_hash={token}&type=recovery"
+            subject, html_body, text = mail.reset_email(name=row["name"], reset_url=url)
+            try:
+                await mail.send_email(mail.resolve_recipient(email), subject, html_body, text)
+            except mail.EmailError as e:
+                log.warning("reset email failed: %s", e)
+    return {"ok": True}  # never reveal whether the account exists
+
+
+# ---------------- me ----------------
+@api.get("/me")
+async def me(p: dict = AnyUser):
+    return await profile_out(p)
+
+
+@api.put("/me")
+async def update_me(body: ProfileIn, p: dict = AnyUser):
+    email = body.email.lower().strip()
+    if email != (p.get("email") or "").lower():
+        await auth.admin_update_email(p["id"], email)
+    row = await db.fetchrow(
+        "update zephyr.profiles set name=$2, email=$3, company=$4, updated_at=now() where id=$1 returning *",
+        U(p["id"]), body.name.strip(), email, body.company.strip())
+    return await fresh(row)
+
+
+@api.put("/me/settings")
+async def update_settings(body: SettingsIn, p: dict = AnyUser):
+    row = await db.fetchrow("update zephyr.profiles set settings=$2, updated_at=now() where id=$1 returning *",
+                            U(p["id"]), body.model_dump())
+    return await fresh(row)
+
+
+@api.post("/me/avatar")
+async def upload_avatar(file: UploadFile = File(...), p: dict = AnyUser):
+    if file.content_type not in ("image/png", "image/jpeg", "image/webp", "image/gif"):
+        raise HTTPException(status_code=400, detail="Use a PNG, JPG, WEBP or GIF image")
+    data = await file.read()
+    if len(data) > 3 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="Image must be under 3 MB")
+    url = await auth.upload_avatar(p["id"], data, file.content_type)
+    row = await db.fetchrow("update zephyr.profiles set avatar_url=$2, updated_at=now() where id=$1 returning *",
+                            U(p["id"]), url)
+    return await fresh(row)
+
+
+# ---------------- artist one-time setup ----------------
+@api.get("/artist/setup")
+async def get_setup(p: dict = Artist):
+    persona = await db.fetchrow("select * from zephyr.artist_personas where artist_id=$1", U(p["id"]))
+    return {"name": p["name"], "persona": db.ser(persona), "genres": GENRES}
+
+
+@api.put("/artist/setup")
+async def put_setup(body: SetupIn, p: dict = Artist):
+    if body.genre not in GENRES:
+        raise HTTPException(status_code=400, detail="Pick a genre from the list")
+    aid = U(p["id"])
+    await db.execute(
+        "insert into zephyr.artist_personas (artist_id, genre, audience_size, engagement_rate, bio, location) "
+        "values ($1,$2,$3,$4,$5,$6) on conflict (artist_id) do update set genre=excluded.genre, "
+        "audience_size=excluded.audience_size, engagement_rate=excluded.engagement_rate, bio=excluded.bio, "
+        "location=excluded.location, updated_at=now()",
+        aid, body.genre, body.audience_size, round(body.engagement_rate, 2), body.bio.strip(), body.location.strip())
+    row = await db.fetchrow(
+        "update zephyr.profiles set name=$2, setup_complete=true, updated_at=now() where id=$1 returning *",
+        aid, body.name.strip())
+    return await fresh(row)
+
+
+# ---------------- Fit Score computation (background) ----------------
+async def score_brief(brief_id: uuid.UUID, only: list[uuid.UUID] | None = None):
+    try:
+        brief = db.ser(await db.fetchrow("select * from zephyr.briefs where id=$1", brief_id))
+        if not brief:
+            return
+        rows = await db.fetch(
+            "select m.id, m.artist_id, p.name, ap.genre, ap.audience_size, ap.engagement_rate, ap.demographics, "
+            "ap.past_campaigns, ap.bio, ap.location from zephyr.matches m join zephyr.profiles p on p.id=m.artist_id "
+            "join zephyr.artist_personas ap on ap.artist_id=m.artist_id "
+            "where m.brief_id=$1 and m.score_state='computing' and ($2::uuid[] is null or m.id = any($2::uuid[])) "
+            "order by p.name", brief_id, only)
+        items = db.ser_all(rows)
+        for i in range(0, len(items), 6):
+            chunk = items[i:i + 6]
+            ids = [U(r["id"]) for r in chunk]
+            try:
+                scores, model = await ai.score_artists(brief, chunk)
+                async with db.pool.acquire() as c:
+                    for r in chunk:
+                        s = scores[r["artist_id"]]
+                        await c.execute(
+                            "update zephyr.matches set fit_score=$2, reason=$3, score_state='ready', score_model=$4, "
+                            "updated_at=now() where id=$1", U(r["id"]), s["fit_score"], s["reason"], model)
+            except ai.AIUnavailable:
+                await db.execute("update zephyr.matches set score_state='error', updated_at=now() where id = any($1::uuid[])", ids)
+    except Exception:
+        log.exception("score_brief crashed")
+        await db.execute("update zephyr.matches set score_state='error', updated_at=now() "
+                         "where brief_id=$1 and score_state='computing'", brief_id)
+
+
+def _candidate_rank(target_genre: str, target_size: int):
+    def rank(r):
+        g = 0 if (r["genre"] or "").lower() == target_genre.lower() else 1
+        size = max(1, r["audience_size"] or 1)
+        return (g, abs(math.log(size) - math.log(max(1, target_size or 1))))
+    return rank
+
+
+# ---------------- briefs ----------------
+@api.post("/briefs")
+async def create_brief(body: BriefIn, bg: BackgroundTasks, p: dict = Brand):
+    if body.target_genre not in GENRES:
+        raise HTTPException(status_code=400, detail="Pick a genre from the list")
+    rate_limit(f"brief:{p['id']}", 10, 600)
+    brand_id = U(p["id"])
+    candidates = db.ser_all(await db.fetch(
+        "select ap.artist_id, ap.genre, ap.audience_size from zephyr.artist_personas ap "
+        "join zephyr.profiles pr on pr.id=ap.artist_id where pr.role='artist' and pr.setup_complete"))
+    candidates.sort(key=_candidate_rank(body.target_genre, body.target_audience_size))
+    candidates = candidates[:24]
+    async with db.pool.acquire() as c:
+        async with c.transaction():
+            brief = await c.fetchrow(
+                "insert into zephyr.briefs (brand_id, goal, budget, target_genre, target_audience_size) "
+                "values ($1,$2,$3,$4,$5) returning *", brand_id, body.goal.strip(), body.budget, body.target_genre,
+                body.target_audience_size)
+            camp_id = await c.fetchval(
+                "insert into zephyr.campaigns (brand_id, brief_id, name, budget) values ($1,$2,$3,$4) returning id",
+                brand_id, brief["id"], body.goal.strip(), body.budget)
+            for a in candidates:
+                await c.execute("insert into zephyr.matches (brief_id, artist_id) values ($1,$2) on conflict do nothing",
+                                brief["id"], U(a["artist_id"]))
+    bg.add_task(score_brief, brief["id"])
+    return {"brief": db.ser(brief), "campaign_id": str(camp_id), "match_count": len(candidates)}
+
+
+@api.get("/briefs")
+async def list_briefs(p: dict = Brand):
+    rows = await db.fetch(
+        "select b.*, count(m.id) filter (where m.score_state='ready') as scored, count(m.id) as total "
+        "from zephyr.briefs b left join zephyr.matches m on m.brief_id=b.id where b.brand_id=$1 "
+        "group by b.id order by b.created_at desc", U(p["id"]))
+    return db.ser_all(rows)
+
+
+@api.post("/briefs/{brief_id}/rescore")
+async def rescore_brief(brief_id: str, bg: BackgroundTasks, p: dict = Brand):
+    bid = U(brief_id)
+    owner = await db.fetchval("select brand_id from zephyr.briefs where id=$1", bid)
+    if owner is None or str(owner) != p["id"]:
+        raise HTTPException(status_code=404, detail="Not found")
+    await db.execute("update zephyr.matches set score_state='computing', updated_at=now() "
+                     "where brief_id=$1 and score_state='error'", bid)
+    bg.add_task(score_brief, bid)
+    return {"ok": True}
+
+
+# ---------------- matches ----------------
+async def _brand_match(match_id: str, p: dict) -> dict:
+    row = await db.fetchrow(
+        "select m.*, b.brand_id, b.goal, b.budget, b.target_genre, b.target_audience_size "
+        "from zephyr.matches m join zephyr.briefs b on b.id=m.brief_id where m.id=$1", U(match_id))
+    if row is None or str(row["brand_id"]) != p["id"]:
+        raise HTTPException(status_code=404, detail="Not found")
+    return db.ser(row)
+
+
+async def _visible_match(match_id: str, p: dict) -> dict:
+    row = await db.fetchrow(
+        "select m.*, b.brand_id, b.goal, b.budget, b.target_genre, b.target_audience_size "
+        "from zephyr.matches m join zephyr.briefs b on b.id=m.brief_id where m.id=$1", U(match_id))
+    if row is None:
+        raise HTTPException(status_code=404, detail="Not found")
+    r = db.ser(row)
+    if (p["role"] == "brand" and r["brand_id"] != p["id"]) or (p["role"] == "artist" and r["artist_id"] != p["id"]):
+        raise HTTPException(status_code=404, detail="Not found")
+    return r
+
+
+@api.get("/matches")
+async def list_matches(brief_id: Optional[str] = None, q: str = "", genre: str = "", available: bool = False,
+                       p: dict = AnyUser):
+    bid = U(brief_id) if brief_id else None
+    ql, gl = q.strip().lower(), genre.strip().lower()
+    if p["role"] == "brand":
+        rows = db.ser_all(await db.fetch(
+            "select m.id, m.brief_id, m.artist_id, m.fit_score, m.status, m.reason, m.score_state, m.updated_at, "
+            "p.name, p.avatar_url, ap.genre, ap.available, b.goal as brief_goal, b.created_at as brief_created_at, "
+            "pc.status as offer_status from zephyr.matches m join zephyr.briefs b on b.id=m.brief_id "
+            "join zephyr.profiles p on p.id=m.artist_id left join zephyr.artist_personas ap on ap.artist_id=m.artist_id "
+            "left join zephyr.partnership_codes pc on pc.match_id=m.id "
+            "where b.brand_id=$1 and ($2::uuid is null or m.brief_id=$2)", U(p["id"]), bid))
+        if bid is None:  # one card per artist: active offers first, else the most recent brief
+            best: dict[str, dict] = {}
+            for r in rows:
+                pri = (1 if r["offer_status"] in ("pending", "accepted") else 0, r["brief_created_at"])
+                cur = best.get(r["artist_id"])
+                if cur is None or pri > cur["_pri"]:
+                    best[r["artist_id"]] = {**r, "_pri": pri}
+            rows = [{k: v for k, v in r.items() if k != "_pri"} for r in best.values()]
+        if ql:
+            rows = [r for r in rows if ql in (r["name"] or "").lower()]
+        if gl:
+            rows = [r for r in rows if (r["genre"] or "").lower() == gl]
+        if available:
+            rows = [r for r in rows if r["available"]]
+    else:
+        rows = db.ser_all(await db.fetch(
+            "select m.id, m.brief_id, m.artist_id, m.fit_score, m.status, m.reason, m.score_state, m.updated_at, "
+            "coalesce(nullif(bp.company,''), bp.name) as name, bp.avatar_url, b.target_genre as genre, "
+            "b.goal as brief_goal, pc.status as offer_status from zephyr.matches m "
+            "join zephyr.briefs b on b.id=m.brief_id join zephyr.profiles bp on bp.id=b.brand_id "
+            "left join zephyr.partnership_codes pc on pc.match_id=m.id "
+            "where m.artist_id=$1 and m.score_state='ready' and ($2::uuid is null or m.brief_id=$2)", U(p["id"]), bid))
+        for r in rows:
+            r["available"] = r["offer_status"] == "pending"
+        if ql:
+            rows = [r for r in rows if ql in (r["name"] or "").lower() or ql in (r["brief_goal"] or "").lower()]
+        if gl:
+            rows = [r for r in rows if (r["genre"] or "").lower() == gl]
+        if available:
+            rows = [r for r in rows if r["available"]]
+    rows.sort(key=lambda r: (r["fit_score"] is None, -(r["fit_score"] or 0), r["name"] or ""))
+    brief = None
+    if bid:
+        b = await db.fetchrow("select id, goal, brand_id from zephyr.briefs where id=$1", bid)
+        if b and (p["role"] == "artist" or str(b["brand_id"]) == p["id"]):
+            brief = {"id": str(b["id"]), "goal": b["goal"]}
+    return {"matches": rows, "brief": brief}
+
+
+async def _partnership(match_id) -> dict | None:
+    pc = await db.fetchrow("select * from zephyr.partnership_codes where match_id=$1", U(match_id))
+    if not pc:
+        return None
+    r = db.ser(pc)
+    return {"id": r["id"], "code": r["code"], "status": r["status"], "email_sent_at": r["email_sent_at"],
+            "email_to": mask_email(r["email_to"]), "email_error": r["email_error"], "created_at": r["created_at"],
+            "responded_at": r["responded_at"],
+            "sandboxed": bool(os.environ.get("EMAIL_SANDBOX_INBOX", "").strip())}
+
+
+@api.get("/matches/{match_id}")
+async def match_detail(match_id: str, p: dict = AnyUser):
+    m = await _visible_match(match_id, p)
+    out = {"match": {k: m[k] for k in ("id", "brief_id", "artist_id", "fit_score", "status", "reason", "score_state",
+                                       "script_approved")},
+           "brief": {"id": m["brief_id"], "goal": m["goal"], "budget": m["budget"], "target_genre": m["target_genre"],
+                     "target_audience_size": m["target_audience_size"]},
+           "has_script": m["script"] is not None}
+    if p["role"] == "brand":
+        partnership, arow, _ = await asyncio.gather(
+            _partnership(match_id),
+            db.fetchrow("select p.id, p.name, p.avatar_url, ap.* from zephyr.profiles p "
+                        "left join zephyr.artist_personas ap on ap.artist_id=p.id where p.id=$1", U(m["artist_id"])),
+            db.execute("update zephyr.profiles set profile_views=profile_views+1 where id=$1", U(m["artist_id"])))
+        a = db.ser(arow)
+        a["past_campaigns_count"] = len(a.get("past_campaigns") or [])
+        out["artist"] = a
+        out["partnership"] = partnership
+    else:
+        partnership, brow = await asyncio.gather(
+            _partnership(match_id),
+            db.fetchrow("select id, name, company, avatar_url from zephyr.profiles where id=$1", U(m["brand_id"])))
+        out["partnership"] = partnership
+        b = db.ser(brow)
+        out["brand"] = {"id": b["id"], "name": b["company"] or b["name"], "contact": b["name"],
+                        "avatar_url": b["avatar_url"]}
+    return out
+
+
+@api.post("/matches/{match_id}/rescore")
+async def rescore_match(match_id: str, bg: BackgroundTasks, p: dict = Brand):
+    m = await _brand_match(match_id, p)
+    if m["score_state"] == "computing":
+        return {"ok": True}
+    await db.execute("update zephyr.matches set score_state='computing', updated_at=now() where id=$1", U(match_id))
+    bg.add_task(score_brief, U(m["brief_id"]), [U(match_id)])
+    return {"ok": True}
+
+
+async def _unique_code() -> str:
+    for digits in (4, 4, 4, 4, 5, 5, 6):
+        code = f"ZPH-{secrets.randbelow(9 * 10 ** (digits - 1)) + 10 ** (digits - 1)}"
+        if not await db.fetchval("select 1 from zephyr.partnership_codes where code=$1", code):
+            return code
+    return f"ZPH-{secrets.token_hex(4).upper()}"
+
+
+async def deliver_partnership_email(pc_id: uuid.UUID, base_url: str):
+    row = db.ser(await db.fetchrow(
+        "select pc.id, pc.code, pc.token, m.fit_score, a.name as artist_name, a.email as artist_email, "
+        "b.goal, coalesce(nullif(bp.company,''), bp.name) as brand_name, c.name as campaign_name "
+        "from zephyr.partnership_codes pc join zephyr.matches m on m.id=pc.match_id "
+        "join zephyr.profiles a on a.id=m.artist_id join zephyr.briefs b on b.id=m.brief_id "
+        "join zephyr.profiles bp on bp.id=b.brand_id left join zephyr.campaigns c on c.brief_id=b.id "
+        "where pc.id=$1 limit 1", pc_id))
+    to = mail.resolve_recipient(row["artist_email"])
+    intended = row["artist_email"] if to != row["artist_email"] else None
+    subject, html_body, text = mail.partnership_email(
+        artist_name=row["artist_name"], brand_name=row["brand_name"], campaign_name=row["campaign_name"] or row["goal"],
+        fit_score=row["fit_score"] or 0, code=row["code"], vault_url=f"{base_url}/vault/?t={row['token']}",
+        intended_for=intended)
+    try:
+        provider_id = await mail.send_email(to, subject, html_body, text, idempotency_key=f"pc-{row['id']}-{int(time.time() // 30)}")
+        await db.execute("update zephyr.partnership_codes set email_sent_at=now(), email_to=$2, email_provider_id=$3, "
+                         "email_error=null where id=$1", pc_id, to, provider_id)
+    except (mail.EmailError, ValueError) as e:
+        await db.execute("update zephyr.partnership_codes set email_error=$2, email_to=$3 where id=$1",
+                         pc_id, str(e)[:200], to or None)
+
+
+@api.post("/matches/{match_id}/offer")
+async def send_offer(match_id: str, request: Request, p: dict = Brand):
+    m = await _brand_match(match_id, p)
+    if m["score_state"] != "ready":
+        raise HTTPException(status_code=409, detail="The Fit Score is still being computed")
+    existing = await db.fetchrow("select * from zephyr.partnership_codes where match_id=$1", U(match_id))
+    if existing and existing["status"] == "declined":
+        raise HTTPException(status_code=409, detail="This artist declined the offer")
+    if not existing:
+        rate_limit(f"offer:{p['id']}", 20, 600)
+        code = await _unique_code()
+        async with db.pool.acquire() as c:
+            async with c.transaction():
+                pc_id = await c.fetchval(
+                    "insert into zephyr.partnership_codes (match_id, code, token) values ($1,$2,$3) "
+                    "on conflict (match_id) do nothing returning id", U(match_id), code, secrets.token_urlsafe(24))
+                if pc_id:
+                    await c.execute("update zephyr.matches set status='reviewing', updated_at=now() where id=$1",
+                                    U(match_id))
+        if pc_id:
+            await deliver_partnership_email(pc_id, mail.app_url(request))
+    return {"partnership": await _partnership(match_id)}
+
+
+@api.post("/matches/{match_id}/offer/resend")
+async def resend_offer(match_id: str, request: Request, p: dict = Brand):
+    await _brand_match(match_id, p)
+    pc = await db.fetchrow("select * from zephyr.partnership_codes where match_id=$1", U(match_id))
+    if not pc:
+        raise HTTPException(status_code=404, detail="No offer has been sent yet")
+    if pc["status"] != "pending":
+        raise HTTPException(status_code=409, detail="The artist already responded")
+    rate_limit(f"resend:{match_id}", 1, 30)
+    await deliver_partnership_email(pc["id"], mail.app_url(request))
+    return {"partnership": await _partnership(match_id)}
+
+
+# ---------------- UGC script ----------------
+@api.get("/matches/{match_id}/script")
+async def get_script(match_id: str, p: dict = AnyUser):
+    m = await _visible_match(match_id, p)
+    return {"script": m["script"], "approved": m["script_approved"], "model": m["script_model"]}
+
+
+@api.post("/matches/{match_id}/script")
+async def generate_script(match_id: str, p: dict = Brand):
+    m = await _brand_match(match_id, p)
+    pc = await db.fetchrow("select status from zephyr.partnership_codes where match_id=$1", U(match_id))
+    if not pc or pc["status"] != "accepted":
+        raise HTTPException(status_code=409, detail="Scripts unlock once the artist accepts the partnership")
+    rate_limit(f"script:{p['id']}", 12, 300)
+    artist = db.ser(await db.fetchrow(
+        "select p.name, ap.genre, ap.location, ap.bio from zephyr.profiles p "
+        "left join zephyr.artist_personas ap on ap.artist_id=p.id where p.id=$1", U(m["artist_id"])))
+    brand_name = p.get("company") or p.get("name") or "the brand"
+    try:
+        script, model = await ai.generate_ugc_script(m, artist, brand_name)
+    except ai.AIUnavailable:
+        raise HTTPException(status_code=503, detail="ai_unavailable")
+    await db.execute("update zephyr.matches set script=$2, script_approved=false, script_model=$3, updated_at=now() "
+                     "where id=$1", U(match_id), script, model)
+    return {"script": script, "approved": False, "model": model}
+
+
+@api.post("/matches/{match_id}/script/approve")
+async def approve_script(match_id: str, p: dict = Brand):
+    m = await _brand_match(match_id, p)
+    if not m["script"]:
+        raise HTTPException(status_code=409, detail="Generate a script first")
+    await db.execute("update zephyr.matches set script_approved=true, updated_at=now() where id=$1", U(match_id))
+    return {"script": m["script"], "approved": True, "model": m["script_model"]}
+
+
+# ---------------- campaigns ----------------
+@api.get("/campaigns")
+async def list_campaigns(p: dict = AnyUser):
+    me_id = U(p["id"])
+    if p["role"] == "brand":
+        camps = db.ser_all(await db.fetch(
+            "select c.*, b.goal, b.target_genre, b.target_audience_size from zephyr.campaigns c "
+            "left join zephyr.briefs b on b.id=c.brief_id where c.brand_id=$1 order by c.created_at desc", me_id))
+    else:
+        camps = db.ser_all(await db.fetch(
+            "select distinct on (c.id) c.*, b.goal, b.target_genre, b.target_audience_size, "
+            "coalesce(nullif(bp.company,''), bp.name) as brand_name, bp.avatar_url as brand_avatar "
+            "from zephyr.campaigns c join zephyr.briefs b on b.id=c.brief_id "
+            "join zephyr.profiles bp on bp.id=c.brand_id "
+            "join zephyr.matches m on m.brief_id=c.brief_id and m.artist_id=$1 "
+            "join zephyr.partnership_codes pc on pc.match_id=m.id and pc.status <> 'declined' "
+            "order by c.id", me_id))
+        camps.sort(key=lambda c: c["created_at"], reverse=True)
+    brief_ids = [U(c["brief_id"]) for c in camps if c.get("brief_id")]
+    by_brief: dict[str, list[dict]] = {}
+    if brief_ids:
+        rows = db.ser_all(await db.fetch(
+            "select m.id, m.brief_id, m.artist_id, m.fit_score, m.score_state, m.status, m.script is not null as has_script, "
+            "m.script_approved, p.name, p.avatar_url, pc.status as offer_status from zephyr.matches m "
+            "join zephyr.profiles p on p.id=m.artist_id left join zephyr.partnership_codes pc on pc.match_id=m.id "
+            "where m.brief_id = any($1::uuid[])", brief_ids))
+        for r in rows:
+            by_brief.setdefault(r["brief_id"], []).append(r)
+    out = []
+    for c in camps:
+        ms = by_brief.get(c.get("brief_id"), [])
+        order = {"accepted": 0, "pending": 1}
+        ms.sort(key=lambda r: (order.get(r["offer_status"], 2), -(r["fit_score"] or -1)))
+        accepted = [r for r in ms if r["offer_status"] == "accepted"]
+        primary = next((r for r in ms if r["id"] == c.get("match_id")), accepted[0] if accepted else None)
+        item = {k: c.get(k) for k in ("id", "name", "budget", "stage", "brief_id", "goal", "target_genre",
+                                       "target_audience_size", "created_at")}
+        if p["role"] == "artist":
+            mine = next((r for r in ms if r["artist_id"] == p["id"]), None)
+            item.update({
+                "fit_score": mine["fit_score"] if mine else None, "computing": False,
+                "avatars": [{"name": c["brand_name"], "avatar_url": c["brand_avatar"]},
+                            {"name": p["name"], "avatar_url": p["avatar_url"]}],
+                "artist_count": 1, "brand_name": c["brand_name"],
+                "accepted_artist": None, "my_match_id": mine["id"] if mine else None,
+                "my_offer_status": mine["offer_status"] if mine else None,
+                "script_status": ("approved" if mine and mine["script_approved"] else None),
+            })
+        else:
+            ready = [r for r in ms if r["score_state"] == "ready"]
+            item.update({
+                "fit_score": (primary or {}).get("fit_score") if primary else (max((r["fit_score"] for r in ready), default=None)),
+                "computing": any(r["score_state"] == "computing" for r in ms),
+                "avatars": [{"name": r["name"], "avatar_url": r["avatar_url"]} for r in ([primary] if primary else ms[:3])],
+                "artist_count": len(ms), "offers": sum(1 for r in ms if r["offer_status"]),
+                "accepted_artist": ({"id": primary["artist_id"], "name": primary["name"], "avatar_url": primary["avatar_url"],
+                                     "match_id": primary["id"]} if primary else None),
+                "script_status": ("approved" if primary and primary["script_approved"] else
+                                  "draft" if primary and primary["has_script"] else None),
+            })
+        out.append(item)
+    return out
+
+
+@api.patch("/campaigns/{campaign_id}")
+async def update_campaign(campaign_id: str, body: CampaignPatch, p: dict = Brand):
+    cid = U(campaign_id)
+    owner = await db.fetchval("select brand_id from zephyr.campaigns where id=$1", cid)
+    if owner is None or str(owner) != p["id"]:
+        raise HTTPException(status_code=404, detail="Not found")
+    row = await db.fetchrow(
+        "update zephyr.campaigns set name=coalesce($2,name), budget=coalesce($3,budget), stage=coalesce($4,stage), "
+        "updated_at=now() where id=$1 returning *", cid, body.name.strip() if body.name else None, body.budget, body.stage)
+    return db.ser(row)
+
+
+# ---------------- dashboard / analytics ----------------
+async def _recent_rows(brand_id: uuid.UUID, limit: int):
+    return db.ser_all(await db.fetch(
+        "select m.id, m.brief_id, m.fit_score, m.status, m.score_state, p.name, b.goal as brief_goal, "
+        "pc.status as offer_status from zephyr.matches m join zephyr.briefs b on b.id=m.brief_id "
+        "join zephyr.profiles p on p.id=m.artist_id left join zephyr.partnership_codes pc on pc.match_id=m.id "
+        "where b.brand_id=$1 order by date_trunc('minute', greatest(m.updated_at, coalesce(pc.responded_at, pc.created_at, m.updated_at))) desc, "
+        "(pc.id is not null) desc, m.fit_score desc nulls first limit $2", brand_id, limit))
+
+
+@api.get("/dashboard")
+async def dashboard(p: dict = AnyUser):
+    me_id = U(p["id"])
+    if p["role"] == "brand":
+        stats, recent = await asyncio.gather(db.fetchrow(
+            "select (select count(*) from zephyr.briefs where brand_id=$1) as briefs, "
+            "(select count(*) from zephyr.matches m join zephyr.briefs b on b.id=m.brief_id "
+            "        where b.brand_id=$1 and m.score_state='ready') as active_matches, "
+            "(select count(*) from zephyr.campaigns where brand_id=$1) as campaigns, "
+            "(select count(*) from zephyr.partnership_codes pc join zephyr.matches m on m.id=pc.match_id "
+            "        join zephyr.briefs b on b.id=m.brief_id where b.brand_id=$1) as offers, "
+            "(select count(*) from zephyr.artist_personas ap join zephyr.profiles pr on pr.id=ap.artist_id "
+            "        where pr.setup_complete) as artists", me_id), _recent_rows(me_id, 5))
+        st = dict(stats)
+        return {"role": "brand", "has_data": st.pop("briefs") > 0, "stats": st, "recent": recent}
+    stats, incoming = await asyncio.gather(db.fetchrow(
+        "select (select profile_views from zephyr.profiles where id=$1) as profile_views, "
+        "(select count(*) from zephyr.partnership_codes pc join zephyr.matches m on m.id=pc.match_id "
+        "        where m.artist_id=$1) as offers_received, "
+        "(select count(*) from zephyr.campaigns c where c.artist_id=$1 and c.stage in ('in_progress','live')) as active_campaigns, "
+        "(select coalesce(round(avg(fit_score)),0) from zephyr.matches where artist_id=$1 and score_state='ready') as avg_fit",
+        me_id), db.fetch(
+        "select m.id, m.brief_id, m.fit_score, m.status, m.score_state, coalesce(nullif(bp.company,''), bp.name) as name, "
+        "b.goal as brief_goal, pc.status as offer_status from zephyr.matches m join zephyr.briefs b on b.id=m.brief_id "
+        "join zephyr.profiles bp on bp.id=b.brand_id left join zephyr.partnership_codes pc on pc.match_id=m.id "
+        "where m.artist_id=$1 and m.score_state='ready' order by (pc.id is not null) desc, m.updated_at desc limit 5",
+        me_id))
+    return {"role": "artist", "has_data": True, "recent": db.ser_all(incoming),
+            "stats": {"profile_views": stats["profile_views"], "offers_received": stats["offers_received"],
+                      "active_campaigns": stats["active_campaigns"], "avg_fit": int(stats["avg_fit"] or 0)}}
+
+
+@api.get("/analytics")
+async def analytics(p: dict = Brand):
+    me_id = U(p["id"])
+    camp_rows, stats, recent = await asyncio.gather(
+        db.fetch("select budget, created_at from zephyr.campaigns where brand_id=$1", me_id),
+        db.fetchrow(
+            "select (select count(distinct m.artist_id) from zephyr.matches m join zephyr.briefs b on b.id=m.brief_id "
+            "        where b.brand_id=$1) as contacts, "
+            "(select count(*) from zephyr.partnership_codes pc join zephyr.matches m on m.id=pc.match_id "
+            "        join zephyr.briefs b on b.id=m.brief_id where b.brand_id=$1) as outreach, "
+            "(select coalesce(round(avg(m.fit_score)),0) from zephyr.matches m join zephyr.briefs b on b.id=m.brief_id "
+            "        where b.brand_id=$1 and m.score_state='ready') as avg_fit, "
+            "(select count(*) from zephyr.campaigns where brand_id=$1) as campaigns", me_id),
+        _recent_rows(me_id, 6))
+    camps = db.ser_all(camp_rows)
+    now = datetime.now(timezone.utc)
+    months = []
+    for i in range(5, -1, -1):
+        y, m = now.year, now.month - i
+        while m <= 0:
+            m += 12
+            y -= 1
+        months.append((y, m))
+    series = []
+    for (y, m) in months:
+        end_key = (y, m)
+        total = sum(c["budget"] for c in camps
+                    if (datetime.fromisoformat(c["created_at"]).year, datetime.fromisoformat(c["created_at"]).month) <= end_key)
+        series.append({"month": datetime(y, m, 1).strftime("%b"), "value": round(total, 2)})
+    return {"total": round(sum(c["budget"] for c in camps), 2), "series": series,
+            "stats": {"contacts": stats["contacts"], "outreach": stats["outreach"], "avg_fit": int(stats["avg_fit"] or 0),
+                      "campaigns": stats["campaigns"]},
+            "recent": recent}
+
+
+# ---------------- vault (public, tokenized) ----------------
+async def _vault_row(token: str):
+    if not token or len(token) < 20 or len(token) > 64:
+        return None
+    return await db.fetchrow(
+        "select pc.*, m.fit_score, m.artist_id, m.brief_id, a.name as artist_name, b.goal, b.brand_id, "
+        "coalesce(nullif(bp.company,''), bp.name) as brand_name, bp.name as brand_contact, bp.email as brand_email, "
+        "bp.settings as brand_settings, c.name as campaign_name "
+        "from zephyr.partnership_codes pc join zephyr.matches m on m.id=pc.match_id "
+        "join zephyr.profiles a on a.id=m.artist_id join zephyr.briefs b on b.id=m.brief_id "
+        "join zephyr.profiles bp on bp.id=b.brand_id left join zephyr.campaigns c on c.brief_id=b.id "
+        "where pc.token=$1 limit 1", token)
+
+
+def _vault_out(r) -> dict:
+    return {"brand_name": r["brand_name"], "campaign_name": r["campaign_name"] or r["goal"],
+            "fit_score": r["fit_score"], "code": r["code"], "status": r["status"], "artist_name": r["artist_name"]}
+
+
+@api.get("/vault/{token}")
+async def vault(token: str, request: Request):
+    rate_limit(f"vault:{client_ip(request)}", 60, 60)
+    r = await _vault_row(token)
+    if not r:
+        raise HTTPException(status_code=404, detail="This partnership link is invalid or has expired")
+    return _vault_out(r)
+
+
+@api.post("/vault/{token}/respond")
+async def vault_respond(token: str, body: VaultRespond, request: Request):
+    rate_limit(f"vault-r:{client_ip(request)}", 20, 60)
+    r = await _vault_row(token)
+    if not r:
+        raise HTTPException(status_code=404, detail="This partnership link is invalid or has expired")
+    if r["status"] != "pending":
+        return _vault_out(r)
+    accepted = body.action == "accept"
+    async with db.pool.acquire() as c:
+        async with c.transaction():
+            n = await c.execute("update zephyr.partnership_codes set status=$2, responded_at=now() "
+                                "where id=$1 and status='pending'", r["id"], "accepted" if accepted else "declined")
+            if n.endswith(" 0"):
+                return _vault_out(await _vault_row(token))
+            await c.execute("update zephyr.matches set status=$2, updated_at=now() where id=$1",
+                            r["match_id"], "matched" if accepted else "pending")
+            if accepted:
+                await c.execute(
+                    "update zephyr.campaigns set artist_id=$2, match_id=$3, stage=case when stage='prospecting' "
+                    "then 'in_progress' else stage end, updated_at=now() where brief_id=$1 and artist_id is null",
+                    r["brief_id"], r["artist_id"], r["match_id"])
+    settings = r["brand_settings"] or {}
+    if settings.get("email_notifications", True):
+        subject, html_body, text = mail.response_email(
+            brand_contact=r["brand_contact"], artist_name=r["artist_name"], campaign_name=r["campaign_name"] or r["goal"],
+            accepted=accepted, campaigns_url=f"{mail.app_url(request)}/campaigns/")
+        try:
+            await mail.send_email(mail.resolve_recipient(r["brand_email"]), subject, html_body, text)
+        except (mail.EmailError, ValueError) as e:
+            log.warning("brand notification failed: %s", e)
+    return _vault_out(await _vault_row(token))
+
+
+app.include_router(api)
+app.add_middleware(
+    CORSMiddleware,
+    allow_credentials=False,
+    allow_origins=[o.strip() for o in os.environ.get("CORS_ORIGINS", "*").split(",") if o.strip()],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
