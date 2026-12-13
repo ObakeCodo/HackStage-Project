@@ -157,6 +157,8 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
               Brief: {d.brief?.goal}
             </p>
 
+            {m.score_state === 'ready' && m.criteria_scores && <ScoreBreakdown scores={m.criteria_scores} />}
+
             {pc && (
               <section className="mt-6 rounded-[10px] border border-z-border bg-z-s2 p-4" data-testid="match-drawer-partnership">
                 <div className="flex items-center justify-between gap-2">
@@ -320,3 +322,50 @@ const BrandAction = ({ d, offer, onOpenScript, matchId }) => {
     </Button>
   );
 };
+
+/** The 7 sub-scores behind a Fit Score (weights match backend/constants.py FIT_WEIGHTS). */
+const CRITERIA_LABELS = [
+  ['niche', 'Niche & content', 30],
+  ['audience', 'Audience match', 25],
+  ['engagement', 'Engagement', 15],
+  ['budget', 'Budget fit', 10],
+  ['platform', 'Platform & deliverables', 10],
+  ['track_record', 'Track record', 5],
+  ['safety', 'Brand safety', 5],
+];
+
+const barColor = (v) => (v >= 70 ? 'bg-z-green' : v >= 40 ? 'bg-[#c9a24a]' : 'bg-[#c26b5a]');
+
+function ScoreBreakdown({ scores }) {
+  const capped = (scores.safety?.score ?? 100) < 30;
+  return (
+    <section className="mt-5 rounded-[10px] border border-z-border p-4" data-testid="match-drawer-score-breakdown">
+      <ZLabel as="h3" className="text-[12px]">Score breakdown</ZLabel>
+      <ul className="mt-3 space-y-3">
+        {CRITERIA_LABELS.map(([key, label, weight]) => {
+          const item = scores[key];
+          if (!item) return null;
+          return (
+            <li key={key} data-testid={`match-drawer-criterion-${key}`}>
+              <div className="flex items-baseline justify-between gap-3 font-sans text-[13px]">
+                <span className="text-z-t2">
+                  {label} <span className="text-z-t4">· {weight}%</span>
+                </span>
+                <span className="tabular-nums text-z-text">{item.score}</span>
+              </div>
+              <div className="mt-1 h-1.5 rounded-full bg-white/[0.06]">
+                <div className={`h-1.5 rounded-full ${barColor(item.score)}`} style={{ width: `${item.score}%` }} />
+              </div>
+              {item.reason && <p className="mt-1 font-sans text-[12px] text-z-t4">{item.reason}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {capped && (
+        <p className="mt-3 font-sans text-[12px] text-z-err" data-testid="match-drawer-safety-cap">
+          Brand safety is under 30, so the Fit Score is capped at 40.
+        </p>
+      )}
+    </section>
+  );
+}

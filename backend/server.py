@@ -417,14 +417,24 @@ async def score_brief(brief_id: uuid.UUID, only: list[uuid.UUID] | None = None):
         if not brief:
             return
         rows = await db.fetch(
-            "select m.id, m.artist_id, p.name, ap.genre, ap.audience_size, ap.engagement_rate, ap.demographics, "
-            "ap.past_campaigns, ap.bio, ap.location from zephyr.matches m join zephyr.profiles p on p.id=m.artist_id "
+            "select m.id, m.artist_id, ap.genre, ap.audience_size, ap.engagement_rate, ap.demographics, "
+            "ap.past_campaigns, ap.bio, ap.location, ap.extras, "
+            "coalesce(cp.rate_card, '[]'::jsonb) as rate_card, coalesce(cp.brand_exclusions, '[]'::jsonb) as brand_exclusions, "
+            "coalesce((select array_agg(sa.platform) from zephyr.social_accounts sa "
+            "          where sa.profile_id=m.artist_id and sa.connected), '{}') as connected, "
+            "(select jsonb_build_object('total', count(*), 'accepted', count(*) filter (where pc.status='accepted')) "
+            "   from zephyr.partnership_codes pc join zephyr.matches m2 on m2.id=pc.match_id "
+            "   where m2.artist_id=m.artist_id) as offer_stats, "
+            "(select count(*) from zephyr.deliverables d where d.artist_id=m.artist_id "
+            "   and d.status in ('submitted','approved')) as deliverables_submitted "
+            "from zephyr.matches m join zephyr.profiles p on p.id=m.artist_id "
             "join zephyr.artist_personas ap on ap.artist_id=m.artist_id "
+            "left join zephyr.creator_preferences cp on cp.profile_id=m.artist_id "
             "where m.brief_id=$1 and m.score_state='computing' and ($2::uuid[] is null or m.id = any($2::uuid[])) "
             "order by p.name", brief_id, only)
         items = db.ser_all(rows)
-        for i in range(0, len(items), 6):
-            chunk = items[i:i + 6]
+        for i in range(0, len(items), ai.SCORE_BATCH):
+            chunk = items[i:i + ai.SCORE_BATCH]
             ids = [U(r["id"]) for r in chunk]
             try:
                 scores, model = await ai.score_artists(brief, chunk)
@@ -432,8 +442,9 @@ async def score_brief(brief_id: uuid.UUID, only: list[uuid.UUID] | None = None):
                     for r in chunk:
                         s = scores[r["artist_id"]]
                         await c.execute(
-                            "update zephyr.matches set fit_score=$2, reason=$3, score_state='ready', score_model=$4, "
-                            "updated_at=now() where id=$1", U(r["id"]), s["fit_score"], s["reason"], model)
+                            "update zephyr.matches set fit_score=$2, reason=$3, criteria_scores=$5::jsonb, "
+                            "score_state='ready', score_model=$4, updated_at=now() where id=$1",
+                            U(r["id"]), s["fit_score"], s["reason"], model, s["criteria_scores"])
             except ai.AIUnavailable:
                 await db.execute("update zephyr.matches set score_state='error', updated_at=now() where id = any($1::uuid[])", ids)
     except Exception:
@@ -690,8 +701,8 @@ async def _partnership(match_id) -> dict | None:
 @api.get("/matches/{match_id}")
 async def match_detail(match_id: str, p: dict = AnyUser):
     m = await _visible_match(match_id, p)
-    out = {"match": {k: m[k] for k in ("id", "brief_id", "artist_id", "fit_score", "status", "reason", "score_state",
-                                       "script_approved")},
+    out = {"match": {k: m.get(k) for k in ("id", "brief_id", "artist_id", "fit_score", "status", "reason",
+                                           "score_state", "script_approved", "criteria_scores")},
            "brief": {"id": m["brief_id"], "goal": m["goal"], "budget": m["budget"], "target_genre": m["target_genre"],
                      "target_audience_size": m["target_audience_size"]},
            "has_script": m["script"] is not None}

@@ -46,3 +46,11 @@ OPTIONS = {
     "age_ranges": AGE_RANGES, "gender_skews": GENDER_SKEWS, "countries": COUNTRIES, "languages": LANGUAGES,
     "content_rules": CONTENT_RULES, "industries": INDUSTRIES,
 }
+
+# ---------------- Fit Score ----------------
+# Gemini scores each criterion 0-100; the backend computes the final score from these weights (sum = 100).
+FIT_WEIGHTS = {"niche": 30, "audience": 25, "engagement": 15, "budget": 10, "platform": 10, "track_record": 5,
+               "safety": 5}
+FIT_MISSING_SCORE = 20       # score for a criterion the creator has no data for
+SAFETY_CAP_BELOW = 30        # safety under this ...
+SAFETY_CAP = 40              # ... caps the final score at this
