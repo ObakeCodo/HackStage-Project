@@ -16,7 +16,8 @@ import httpx
 log = logging.getLogger("zephyr.ai")
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
-GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+# Native Gemini endpoint. New AI Studio keys (AQ. prefix) are rejected by the OpenAI-compatible one.
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
 # Order matters: Gemini first, then OpenRouter's free router, then a fixed free model.
 # Free model IDs rotate on OpenRouter: verify them at openrouter.ai/models.
@@ -60,8 +61,18 @@ async def complete_json(system: str, user: str, validate, temperature: float = 0
                 errors.append(f"{step['model']}: {PROVIDER_KEYS[provider]} not set")
                 continue
             if provider == "gemini":
-                url = GEMINI_URL
-                headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+                url = GEMINI_URL.format(model=step["model"])
+                headers = {"x-goog-api-key": key, "Content-Type": "application/json"}
+                body = {
+                    "systemInstruction": {"parts": [{"text": system}]},
+                    "contents": [{"role": "user", "parts": [{"text": user}]}],
+                    "generationConfig": {
+                        "temperature": temperature,
+                        "maxOutputTokens": max_tokens or step["max_tokens"],
+                        "responseMimeType": "application/json",
+                        "thinkingConfig": {"thinkingBudget": 0},  # no hidden thinking tokens eating the output budget
+                    },
+                }
             else:
                 url = OPENROUTER_URL
                 headers = {
@@ -70,27 +81,35 @@ async def complete_json(system: str, user: str, validate, temperature: float = 0
                     "HTTP-Referer": os.environ.get("PUBLIC_APP_URL") or "https://zephyr.app",
                     "X-Title": "Zephyr",
                 }
-            body = {
-                "model": step["model"],
-                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-                "response_format": {"type": "json_object"},
-                "temperature": temperature,
-                "max_tokens": max_tokens or step["max_tokens"],
-            }
+                body = {
+                    "model": step["model"],
+                    "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+                    "response_format": {"type": "json_object"},
+                    "temperature": temperature,
+                    "max_tokens": max_tokens or step["max_tokens"],
+                }
             try:
                 r = await client.post(url, headers=headers, json=body)
                 if r.status_code != 200:
-                    errors.append(f"{step['model']}: HTTP {r.status_code}")
+                    errors.append(f"{step['model']}: HTTP {r.status_code} {r.text[:160]}")
                     continue
                 data = r.json()
                 if data.get("error"):
-                    errors.append(f"{step['model']}: {str(data['error'])[:80]}")
+                    errors.append(f"{step['model']}: {str(data['error'])[:160]}")
                     continue
-                content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content")
+                if provider == "gemini":
+                    cand = (data.get("candidates") or [{}])[0]
+                    content = "".join(part.get("text", "") for part in (cand.get("content") or {}).get("parts") or []
+                                      if not part.get("thought"))
+                    if not content:
+                        errors.append(f"{step['model']}: empty reply ({cand.get('finishReason')})")
+                        continue
+                else:
+                    content = ((data.get("choices") or [{}])[0].get("message") or {}).get("content")
                 parsed = validate(_parse_json(content))
                 return parsed, data.get("model") or step["model"]
             except Exception as e:  # network, timeout, bad JSON, failed validation -> next model
-                errors.append(f"{step['model']}: {type(e).__name__}")
+                errors.append(f"{step['model']}: {type(e).__name__} {str(e)[:80]}")
                 continue
     log.warning("AI chain failed: %s", "; ".join(errors))
     raise AIUnavailable("; ".join(errors))
@@ -280,7 +299,7 @@ async def score_artists(brief: dict, artists: list[dict]) -> tuple[dict, str]:
             raise ValueError("missing creators")
         return out
 
-    return await complete_json(FIT_SYSTEM, user, validate, temperature=0.2, max_tokens=SCORE_MAX_TOKENS)
+    return await complete_json(FIT_SYSTEM, user, validate, temperature=0.2, timeout=60.0, max_tokens=SCORE_MAX_TOKENS)
 
 
 # ---------------- UGC script ----------------
