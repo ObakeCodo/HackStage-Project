@@ -133,3 +133,37 @@
     @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--z-ring)] focus-visible:ring-offset-0;
   }
 }
+
+/* Dashboard-popup entrance: reveals vertically from a flat line at its own center, like a
+   curtain parting from the middle — closes the same way in reverse, faster than it opens.
+   Position is a static transform (never animated) so only clip-path/opacity move — nothing
+   inside the box (numbers, text) gets scaled or distorted during the transition. */
+.z-curtain-content {
+  transform: translate(-50%, -50%);
+}
+@keyframes z-curtain-in {
+  0% {
+    opacity: 0;
+    clip-path: inset(50% 0 50% 0);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes z-curtain-out {
+  0% {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+  100% {
+    opacity: 0;
+    clip-path: inset(50% 0 50% 0);
+  }
+}
+.z-curtain-content[data-state="open"] {
+  animation: z-curtain-in 320ms cubic-bezier(0.23, 1, 0.32, 1) forwards;
+}
+.z-curtain-content[data-state="closed"] {
+  animation: z-curtain-out 180ms cubic-bezier(0.55, 0, 1, 0.45) forwards;
+}

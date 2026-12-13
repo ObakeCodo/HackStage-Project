@@ -1,19 +1,16 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
-import { Plus } from 'lucide-react';
-import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
-import { get, post, errMsg } from '@/lib/api';
+import { get, errMsg } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { fmtInt, settingsOf } from '@/lib/format';
+import { fmtInt, fmtMoney, settingsOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useDrawers } from '@/components/zephyr/drawers';
 import { EmptyState } from '@/components/zephyr/empty-state';
 import { MatchRows } from '@/components/zephyr/match-rows';
-import { InlineError, SkeletonRows, StatTile, ZLabel, zb } from '@/components/zephyr/primitives';
+import { DashCard, InlineError, SkeletonRows, StatTile, ZAvatar, ZLabel, zb } from '@/components/zephyr/primitives';
 
 export default function DashboardPage() {
   const { profile } = useAuth();
@@ -30,51 +27,12 @@ export default function DashboardPage() {
   return isBrand ? <BrandDashboard q={q} /> : <ArtistDashboard q={q} />;
 }
 
-function RecentCard({ title, rows, loading, onOpen, action, banner, emptyText, testId, compact }) {
-  return (
-    <section data-testid={testId} className="rounded-xl border border-z-border bg-z-s1 px-5 pb-3 pt-4">
-      <div className="mb-2 flex min-h-8 items-center justify-between gap-3">
-        <ZLabel>{title}</ZLabel>
-        {action}
-      </div>
-      {banner}
-      {loading ? (
-        <SkeletonRows />
-      ) : rows?.length ? (
-        <MatchRows rows={rows} onOpen={onOpen} compact={compact} testIdPrefix={`${testId}`} />
-      ) : (
-        <p className="py-6 font-sans text-[14px] text-z-t3" data-testid={`${testId}-empty`}>
-          {emptyText}
-        </p>
-      )}
-    </section>
-  );
-}
-
 function BrandDashboard({ q }) {
   const { profile } = useAuth();
-  const { compact_table } = settingsOf(profile);
-  const { openMatch, openCreateBrief } = useDrawers();
-  const qc = useQueryClient();
-  const [retrying, setRetrying] = useState(false);
+  const { currency } = settingsOf(profile);
+  const { openCreateBrief, openMatchesOverview, openCampaignsOverview, openBudget, openLeaderboard, openSales } = useDrawers();
   const d = q.data;
   const loading = q.isLoading;
-  const failedBriefs = useMemo(
-    () => [...new Set((d?.recent || []).filter((r) => r.score_state === 'error').map((r) => r.brief_id))],
-    [d],
-  );
-
-  const retry = async () => {
-    setRetrying(true);
-    try {
-      await Promise.all(failedBriefs.map((id) => post(`/briefs/${id}/rescore`)));
-      await qc.invalidateQueries({ queryKey: ['dashboard'] });
-    } catch (e) {
-      toast.error(errMsg(e, "Couldn't retry the scores"));
-    } finally {
-      setRetrying(false);
-    }
-  };
 
   if (d && !d.has_data) {
     return (
@@ -90,43 +48,73 @@ function BrandDashboard({ q }) {
   }
 
   const s = d?.stats || {};
+  const currentMonth = d?.budget?.monthly?.[d.budget.monthly.length - 1];
+  const topCreator = (d?.leaderboard || []).filter((c) => !c.locked)[0];
+  const roi = d?.sales?.operationCosts ? d.sales.totalRevenue / d.sales.operationCosts : 0;
+
   return (
     <div className="space-y-4" data-testid="brand-dashboard">
-      <div className="grid gap-4 md:grid-cols-2">
-        <div className="grid gap-4">
-          <StatTile testId="stat-active-matches" label="Active matches" value={fmtInt(s.active_matches)} size="xl" glow loading={loading} className="h-[150px]" />
-          <StatTile testId="stat-offers" label="Offers" value={fmtInt(s.offers)} loading={loading} className="h-[104px]" />
-        </div>
-        <div className="grid gap-4">
-          <StatTile testId="stat-campaigns" label="Campaigns" value={fmtInt(s.campaigns)} size="lg" loading={loading} className="h-[127px]" />
-          <StatTile testId="stat-artists" label="Artists" value={fmtInt(s.artists)} size="lg" loading={loading} className="h-[127px]" />
-        </div>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Row 1 — the two money metrics, paired as the hero tiles */}
+        <DashCard
+          testId="stat-sales"
+          label="Sales"
+          onClick={openSales}
+          loading={loading}
+          className="min-h-[176px] sm:col-span-2 lg:col-span-2"
+        >
+          <p className="font-sans text-[34px] font-bold tabular-nums text-white">{roi.toFixed(1)}x ROI</p>
+          <p className="mt-1 font-sans text-[13px] text-z-t4">{fmtMoney(d?.sales?.totalRevenue, currency)} revenue this quarter</p>
+        </DashCard>
+
+        <DashCard
+          testId="stat-budget"
+          label="Budget"
+          onClick={openBudget}
+          loading={loading}
+          className="min-h-[176px] sm:col-span-2 lg:col-span-2"
+        >
+          {currentMonth && (
+            <>
+              <p className="font-sans text-[34px] font-bold tabular-nums text-white">{fmtMoney(currentMonth.spent, currency)}</p>
+              <p className="mt-1 font-sans text-[13px] text-z-t4">of {fmtMoney(currentMonth.budget, currency)} this month</p>
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.06]">
+                <div
+                  className="h-full rounded-full bg-z-green"
+                  style={{ width: `${Math.min(100, Math.round((currentMonth.spent / currentMonth.budget) * 100))}%` }}
+                />
+              </div>
+            </>
+          )}
+        </DashCard>
+
+        {/* Row 2 — two small counts, then the leaderboard filling the rest of the row */}
+        <DashCard testId="stat-active-matches" label="Active matches" onClick={openMatchesOverview} loading={loading} className="lg:col-span-1">
+          <p className="font-sans text-[32px] font-bold tabular-nums text-white">{fmtInt(s.active_matches)}</p>
+        </DashCard>
+
+        <DashCard testId="stat-campaigns" label="Campaigns" onClick={openCampaignsOverview} loading={loading} className="lg:col-span-1">
+          <p className="font-sans text-[32px] font-bold tabular-nums text-white">{fmtInt(s.campaigns)}</p>
+        </DashCard>
+
+        <DashCard
+          testId="stat-leaderboard"
+          label="Creators leaderboard"
+          onClick={openLeaderboard}
+          loading={loading}
+          className="sm:col-span-2 lg:col-span-2"
+        >
+          {topCreator && (
+            <>
+              <div className="flex items-center gap-2">
+                <ZAvatar name={topCreator.name} size={28} />
+                <span className="truncate font-sans text-[15px] font-semibold text-white">{topCreator.name}</span>
+              </div>
+              <p className="mt-1 font-sans text-[13px] tabular-nums text-z-t3">{fmtMoney(topCreator.revenue, currency)} this quarter</p>
+            </>
+          )}
+        </DashCard>
       </div>
-      <RecentCard
-        testId="recent-matches"
-        title="Recent matches"
-        rows={d?.recent}
-        loading={loading}
-        compact={compact_table}
-        onOpen={(r) => openMatch(r.id)}
-        emptyText="Matches appear here as soon as Fit Scores are computed."
-        banner={
-          failedBriefs.length > 0 && (
-            <InlineError
-              className="mb-2"
-              message="Some Fit Scores couldn't be computed — every AI model is unavailable right now."
-              onRetry={retry}
-              retrying={retrying}
-              testId="recent-matches-score-error"
-            />
-          )
-        }
-        action={
-          <Button type="button" onClick={openCreateBrief} data-testid="dashboard-new-brief-button" className={cn(zb.ghost, 'h-8 gap-1.5 px-2.5 text-[14px]')}>
-            <Plus className="size-4" /> New brief
-          </Button>
-        }
-      />
     </div>
   );
 }
