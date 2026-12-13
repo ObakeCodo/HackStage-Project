@@ -13,11 +13,26 @@
 
 **Hackstage 2026 · Challenge 03: Brand Partnerships**
 
-[What it does](#-what-it-does) · [Screens](#-screens) · [How matching works](#-how-matching-works) · [Run it](#-run-it-locally) · [Security](#-security)
+[Try it](#-try-it) · [What it does](#-what-it-does) · [Screens](#-screens) · [How matching works](#-how-matching-works) · [Run it](#-run-it-locally) · [Security](#-security)
 
 </div>
 
 ---
+
+## 🔑 Try it
+
+Demo accounts for the jury (sample data, safe to explore):
+
+| Role | Email | Password |
+|---|---|---|
+| 🏢 Brand | `brand.demo@hackstage.test` | `Zephyr-Jury-2026` |
+| 🎤 Creator | `creator.demo@hackstage.test` | `Zephyr-Jury-2026` |
+
+**Suggested path:** log in as the brand → **New campaign** → fill the 3-step brief (for example: energy drink, Romania, 18–24,
+TikTok + Instagram, Micro and Mid creators) → watch the ranked creators and open one for the **Score breakdown** → **Send offer**.
+The roster holds 18 fictional demo creators. You can also create your own account from the sign-up page.
+
+<sub>Offer emails go to the team's test inbox until a sending domain is verified in Resend.</sub>
 
 ## 💡 The problem
 
