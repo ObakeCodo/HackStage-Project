@@ -209,6 +209,27 @@ export const StatTile = ({ label, value, size = 'md', glow, loading, testId, cla
   </div>
 );
 
+/** A dashboard stat tile that is itself a button — clicking it opens the card's detail popup.
+ *  Chrome (border/padding/radius/hover) is identical across every card for a symmetric grid;
+ *  each card controls its own body via children so Budget/Leaderboard/Sales can show a bar,
+ *  a mini-ranking, etc. instead of being forced into a single giant number. */
+export const DashCard = ({ label, onClick, loading, testId, className, children }) => (
+  <button
+    type="button"
+    onClick={onClick}
+    data-testid={testId}
+    className={cn(
+      'flex min-h-[136px] flex-col justify-between rounded-xl border border-z-border bg-z-s1 px-5 py-4 text-left transition-colors duration-150 hover:border-z-border-strong hover:bg-white/[0.03] z-focus',
+      className,
+    )}
+  >
+    <ZLabel as="p" className="truncate">
+      {label}
+    </ZLabel>
+    {loading ? <Skeleton className="mt-3 h-9 w-24 bg-white/[0.06]" /> : <div className="mt-1">{children}</div>}
+  </button>
+);
+
 export const SkeletonRows = ({ rows = 5, className }) => (
   <div className={cn('space-y-3 py-2', className)} aria-hidden="true">
     {Array.from({ length: rows }).map((_, i) => (

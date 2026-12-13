@@ -111,6 +111,26 @@ function seedArtist() {
       },
     ],
     profileViews: 482,
+    offers: [
+      { id: 'o1', campaign_id: 'c1', brand: 'Brandco', campaign: 'Sneaker Launch', payment: 3200, status: 'accepted', received_at: now() },
+      { id: 'o2', campaign_id: 'c2', brand: 'Festiva', campaign: 'Festival Activation', payment: 1800, status: 'pending', received_at: now() },
+      { id: 'o3', campaign_id: 'c3', brand: 'Nordglow', campaign: 'Summer Single Push', payment: 2500, status: 'declined', received_at: now() },
+    ],
+    pastCampaigns: [
+      { id: 'c0', name: 'Winter Tour Clip', brand: 'Frostline', dates: 'Nov 2026', status: 'completed', payment: 2000, deliverables: 3, views: 96000, likes: 7400, comments: 420, shares: 610, engagement_rate: 8.3, earnings: 2000 },
+    ],
+    earnings: { total: 7200, by_month: [{ month: 'Oct', value: 1500 }, { month: 'Nov', value: 2000 }, { month: 'Dec', value: 3200 }] },
+    social: {
+      tiktok: { name: 'TikTok', handle: '@maravale', connected: true, source: 'sample', followers: 48200, posts: 36, views_30d: 412000, likes_30d: 31000, engagement_rate: 7.5 },
+      youtube: { name: 'YouTube', handle: 'Mara Vale', connected: false, source: 'sample', followers: 12400, posts: 18, views_30d: 88000, likes_30d: 4100, engagement_rate: 4.6 },
+      instagram: { name: 'Instagram', handle: '@maravale', connected: false, source: 'sample', followers: 22900, posts: 41, views_30d: 150000, likes_30d: 9800, engagement_rate: 5.1 },
+      spotify: { name: 'Spotify', handle: 'Mara Vale', connected: false, source: 'restricted', followers: null, posts: null, views_30d: null, likes_30d: null, engagement_rate: null },
+    },
+    posts: [
+      { id: 'p1', platform: 'tiktok', title: 'Sneaker unboxing with the new track', date: 'Dec 9', views: 58200, likes: 4300, comments: 210, shares: 180 },
+      { id: 'p2', platform: 'tiktok', title: 'Studio session clip', date: 'Dec 2', views: 31100, likes: 2100, comments: 95, shares: 60 },
+      { id: 'p3', platform: 'instagram', title: 'Reel: tour rehearsal', date: 'Nov 28', views: 19400, likes: 1200, comments: 44, shares: 25 },
+    ],
   };
 }
 
@@ -120,6 +140,16 @@ function getRole() {
   if (typeof window === 'undefined') return 'brand';
   return window.localStorage.getItem('zephyr-mock-role') === 'artist' ? 'artist' : 'brand';
 }
+
+// Creator insights state for the demo (module scope so edits persist while the page is open).
+const MOCK_BRAND_EXCLUSIONS = ['Alcohol', 'Gambling', 'Politics', 'Weight loss', 'Adult content', 'Religion', 'Financial products'];
+const mockCreator = {
+  deliverables: [
+    { id: 'd1', title: 'Short-form video', due_date: '2026-12-20', post_url: null, status: 'todo', campaign: 'Summer push', brand: 'Brandco' },
+    { id: 'd2', title: 'Story + link', due_date: '2026-12-28', post_url: null, status: 'todo', campaign: 'Winter wrap', brand: 'Voltare' },
+  ],
+  preferences: { rate_card: [{ label: 'TikTok video', price: 1500 }, { label: 'Story set', price: 400 }], brand_exclusions: ['Gambling'], options: MOCK_BRAND_EXCLUSIONS },
+};
 
 const SCRIPT = { hook: "Hey — it's me.", scene_1: 'Quick cut of the product in daily use.', scene_2: 'Close-up reaction, genuine smile.', call_to_action: 'Link in bio, link in bio!' };
 
@@ -148,6 +178,14 @@ function matchDetail(id, role) {
   };
 }
 
+function offerStats(offers = []) {
+  const accepted = offers.filter((o) => o.status === 'accepted').length;
+  const declined = offers.filter((o) => o.status === 'declined').length;
+  const pending = offers.filter((o) => o.status === 'pending').length;
+  const total = offers.length;
+  return { total, accepted, declined, pending, acceptance_rate: total ? Math.round((accepted / total) * 100) : 0 };
+}
+
 export async function mockRoute(method, url, { params, body } = {}) {
   const role = getRole();
   const s = store[role];
@@ -172,8 +210,13 @@ export async function mockRoute(method, url, { params, body } = {}) {
     }
     return {
       role: 'artist', has_data: true,
-      stats: { profile_views: s.profileViews, offers_received: s.matches.filter((m) => m.offer_status).length, active_campaigns: s.campaigns.filter((c) => c.stage === 'in_progress' || c.stage === 'live').length, avg_fit: 88 },
+      stats: { profile_views: s.profileViews, offers_received: s.offers.length, active_campaigns: s.campaigns.filter((c) => c.stage === 'in_progress' || c.stage === 'live').length, earnings_total: s.earnings.total },
       recent: s.matches,
+      offers: s.offers,
+      offer_stats: offerStats(s.offers),
+      campaigns: s.campaigns,
+      pastCampaigns: s.pastCampaigns,
+      posts: s.posts,
     };
   }
 
@@ -206,6 +249,54 @@ export async function mockRoute(method, url, { params, body } = {}) {
     const c = s.campaigns.find((x) => x.id === seg[1]);
     if (c) Object.assign(c, body);
     return c;
+  }
+
+  if (method === 'GET' && path === 'creator/insights') {
+    const connected = Object.values(s.social).some((a) => a.connected);
+    return {
+      brand_interest: { profile_views: s.profileViews ?? 482, brands: [
+        { brand: 'Voltare', goal: 'Energy drink', status: 'pending' }, { brand: 'Brandco', goal: 'Summer push', status: 'accepted' } ] },
+      deliverables: mockCreator.deliverables,
+      preferences: mockCreator.preferences,
+      payments: { sample: true, items: [
+        { id: 'p1', campaign: 'Summer push', brand: 'Brandco', amount: 3200, status: 'paid', date: '2026-11-20' },
+        { id: 'p2', campaign: 'Winter wrap', brand: 'Voltare', amount: 4000, status: 'pending', date: '2026-12-05' } ] },
+      connected_platforms: Object.keys(s.social).filter((k) => s.social[k].connected),
+      posts: { sample: true, items: connected ? s.posts : [] },
+      audience: connected ? { sample: true, age: [{ label: '18-24', pct: 46 }, { label: '25-34', pct: 31 }, { label: '35-44', pct: 15 }, { label: '45+', pct: 8 }],
+        gender: [{ label: 'Women', pct: 58 }, { label: 'Men', pct: 40 }, { label: 'Other', pct: 2 }],
+        countries: [{ label: 'Romania', pct: 52 }, { label: 'Italy', pct: 11 }, { label: 'Spain', pct: 6 }, { label: 'Germany', pct: 5 }, { label: 'Other', pct: 26 }],
+        active_hours: '18:00-22:00' } : null,
+      growth: connected ? { sample: true, points: [41200, 42100, 42900, 43800, 44600, 45300, 46100, 46900, 47400, 48200] } : null,
+    };
+  }
+  if (method === 'PUT' && path === 'me/creator-preferences') {
+    mockCreator.preferences = { rate_card: body.rate_card || [], brand_exclusions: body.brand_exclusions || [], options: MOCK_BRAND_EXCLUSIONS };
+    return mockCreator.preferences;
+  }
+  if (method === 'PUT' && seg[0] === 'deliverables') {
+    const d = mockCreator.deliverables.find((x) => x.id === seg[1]);
+    if (d) { d.post_url = body.post_url || null; if (body.status) d.status = body.status; }
+    return d;
+  }
+
+  if (method === 'PUT' && seg[0] === 'me' && seg[1] === 'social' && seg[2]) {
+    const acc = s.social?.[seg[2]];
+    if (acc) acc.connected = !!body?.connected;
+    return { __patch: { social: s.social } };
+  }
+
+  if (method === 'GET' && path === 'analytics' && role === 'artist') {
+    return {
+      social: s.social,
+      posts: s.posts,
+      offer_stats: offerStats(s.offers),
+      campaigns: [...s.campaigns, ...s.pastCampaigns].map((c) => ({
+        id: c.id, name: c.name, brand: c.brand || c.brand_name || 'Brandco', dates: c.dates || 'Dec 2026', status: c.stage || c.status,
+        payment: c.payment ?? c.budget ?? 0, deliverables: c.deliverables ?? 2, views: c.views ?? 52000, likes: c.likes ?? 3900, comments: c.comments ?? 180,
+        shares: c.shares ?? 240, engagement_rate: c.engagement_rate ?? 7.2, earnings: c.earnings ?? c.payment ?? 0,
+      })),
+    };
   }
 
   if (method === 'GET' && path === 'analytics') {

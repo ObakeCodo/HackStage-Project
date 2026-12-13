@@ -54,4 +54,5 @@ export const settingsOf = (profile) => ({
   email_notifications: profile?.settings?.email_notifications ?? true,
   compact_table: profile?.settings?.compact_table ?? false,
   currency: profile?.settings?.currency || 'EUR',
+  quarterly_goal: profile?.settings?.quarterly_goal ?? 50000,
 });
