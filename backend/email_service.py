@@ -22,6 +22,10 @@ def sender() -> str:
 def app_url(request=None) -> str:
     """Public base URL for email links: the host this request was served on (the ingress only routes the app's
     own domains here), never a caller-supplied Origin. Falls back to PUBLIC_APP_URL for local/internal calls."""
+    configured = (os.environ.get("PUBLIC_APP_URL") or "").strip().rstrip("/")
+    if configured.lower().startswith("https://"):
+        # An explicit public https URL wins: behind a tunnel the API and the web app live on different hosts.
+        return configured
     host = ""
     if request is not None:
         host = (request.headers.get("host") or "").split(",")[0].strip().lower()
