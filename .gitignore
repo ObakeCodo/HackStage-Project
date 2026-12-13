@@ -88,3 +88,7 @@ frontend/node_modules/@next/swc-linux-arm64-musl/next-swc.linux-arm64-musl.node
 # Local secrets: never deploy or commit
 backend/.env
 frontend/.env
+
+# Internal working notes (keep local only)
+CLAUDE.md
+AGENTS.md

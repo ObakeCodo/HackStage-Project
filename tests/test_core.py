@@ -123,7 +123,7 @@ async def test_resend():
     async with httpx.AsyncClient(timeout=20) as c:
         r = await c.post("https://api.resend.com/emails",
                          headers={"Authorization": f"Bearer {RESEND_KEY}", "User-Agent": "zephyr/1.0"},
-                         json={"from": "Zephyr <onboarding@resend.dev>", "to": ["carneala.edmond@gmail.com"],
+                         json={"from": "Zephyr <onboarding@resend.dev>", "to": [os.environ["EMAIL_SANDBOX_INBOX"]],
                                "subject": "Zephyr test - partnership email pipeline", "html": html})
         print("send:", r.status_code, r.text[:200])
         if r.status_code >= 300:

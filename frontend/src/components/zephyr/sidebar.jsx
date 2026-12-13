@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { CalendarDays, ChartNoAxesColumnIncreasing, LayoutDashboard, ListChecks, PanelLeftClose, TrendingUp } from 'lucide-react';
+import { Blend, CalendarDays, ChartNoAxesColumnIncreasing, LayoutDashboard, ListChecks, PanelLeftClose, TrendingUp } from 'lucide-react';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { AccountBadge } from './account-badge';
@@ -12,10 +12,12 @@ import { Wordmark, ZephyrMark } from './brand';
 // Creator items are grouped by purpose; the group heading is shown only when the rail is open.
 const GROUP_LABELS = { work: 'Work', insights: 'Insights' };
 
-// Matches, Campaigns and Account are deliberately not top-level rows: Matches/Campaigns live
-// embedded in Analytics for brands, and Account is reached only through the bottom account badge.
+// For brands, Matches, Campaigns and Account are deliberately not top-level rows: Matches/Campaigns live
+// embedded in Analytics, and Account is reached only through the bottom account badge. Creators keep
+// Opportunities (their view of /matches/) as a top-level row, since it has no other entry point.
 const NAV = [
   { key: 'dashboard', href: '/dashboard/', label: 'Dashboard', icon: LayoutDashboard, roles: ['brand', 'artist'] },
+  { key: 'opportunities', href: '/matches/', label: 'Opportunities', icon: Blend, roles: ['artist'], group: 'work' },
   { key: 'deliverables', href: '/deliverables/', label: 'Deliverables', icon: ListChecks, roles: ['artist'], group: 'work' },
   { key: 'calendar', href: '/calendar/', label: 'Calendar', icon: CalendarDays, roles: ['artist'], group: 'work' },
   { key: 'analytics', href: '/analytics/', label: 'Analytics', icon: ChartNoAxesColumnIncreasing, roles: ['brand', 'artist'], group: 'insights' },
