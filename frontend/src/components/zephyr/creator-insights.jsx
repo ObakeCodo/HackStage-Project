@@ -5,10 +5,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { get, put, errMsg } from '@/lib/api';
 import { fmtInt, fmtMoney } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { ModalShell } from './modal-shell';
 import { SkeletonRows, ZLabel, zb } from './primitives';
 
 const PLATFORM_NAMES = { tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram', spotify: 'Spotify' };
@@ -70,16 +70,19 @@ export function CreatorInsightCards({ insights, loading, currency }) {
   );
 }
 
+// Same pop-up mechanism as the rest of the app's bento cards: a curtain-reveal ModalShell,
+// not a plain dialog — every creator insight card opens and behaves exactly the same way.
 const Shell = ({ title, description, onClose, children, testId, wide }) => (
-  <Dialog open onOpenChange={(v) => !v && onClose()}>
-    <DialogContent className={cn('border-z-border-strong bg-z-s1 text-z-text', wide ? 'max-w-[900px]' : 'max-w-[640px]')} data-testid={testId}>
-      <DialogHeader>
-        <DialogTitle className="font-display text-[22px] font-normal">{title}</DialogTitle>
-        <DialogDescription className="font-sans text-[14px] text-z-t3">{description}</DialogDescription>
-      </DialogHeader>
-      <div className="mt-2">{children}</div>
-    </DialogContent>
-  </Dialog>
+  <ModalShell
+    open
+    onOpenChange={(v) => !v && onClose()}
+    title={title}
+    subtitle={description}
+    testId={testId}
+    maxWidth={wide ? 'max-w-[900px]' : 'max-w-[640px]'}
+  >
+    {children}
+  </ModalShell>
 );
 
 function PostsDialog({ insights, onClose }) {

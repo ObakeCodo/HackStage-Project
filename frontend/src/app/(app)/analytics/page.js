@@ -5,12 +5,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Area, AreaChart, ResponsiveContainer, Tooltip, YAxis } from 'recharts';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { get, errMsg } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { fmtInt, fmtMoney, settingsOf } from '@/lib/format';
 import { useDrawers } from '@/components/zephyr/drawers';
 import { MatchRows } from '@/components/zephyr/match-rows';
+import { ModalShell } from '@/components/zephyr/modal-shell';
 import { InlineError, SkeletonRows, ZLabel } from '@/components/zephyr/primitives';
 
 const ChartTip = ({ active, payload, currency }) => {
@@ -218,12 +218,14 @@ function CreatorAnalytics() {
         <p className="font-sans text-[14px] text-z-t3">{campaigns.length} campaigns · open to see metrics per campaign</p>
       </button>
 
-      <Dialog open={campaignsOpen} onOpenChange={setCampaignsOpen}>
-        <DialogContent className="max-w-[1000px] border-z-border-strong bg-z-s1 text-z-text" data-testid="creator-campaign-analytics-dialog">
-          <DialogHeader>
-            <DialogTitle className="font-display text-[24px] font-normal">Campaign analytics</DialogTitle>
-            <DialogDescription className="font-sans text-[14px] text-z-t3">Metrics for each campaign you have worked on.</DialogDescription>
-          </DialogHeader>
+      <ModalShell
+        open={campaignsOpen}
+        onOpenChange={setCampaignsOpen}
+        testId="creator-campaign-analytics-dialog"
+        title="Campaign analytics"
+        subtitle="Metrics for each campaign you have worked on."
+        maxWidth="max-w-[1000px]"
+      >
           <div className="mt-2">
             {q.isLoading ? (
               <SkeletonRows />
@@ -270,8 +272,7 @@ function CreatorAnalytics() {
               <p className="py-6 font-sans text-[14px] text-z-t3">No campaigns yet.</p>
             )}
           </div>
-        </DialogContent>
-      </Dialog>
+      </ModalShell>
 
       <section data-testid="creator-analytics-offers" className="grid grid-cols-2 overflow-hidden rounded-xl border border-z-border bg-z-s1 md:grid-cols-4">
         {[
