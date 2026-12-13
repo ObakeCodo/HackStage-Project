@@ -189,6 +189,30 @@ async def signup(body: SignupIn, request: Request):
     return {"ok": True, "role": body.role}
 
 
+class CompleteProfileIn(BaseModel):
+    role: Literal["brand", "artist"]
+
+
+@api.post("/auth/complete-profile")
+async def complete_profile(body: CompleteProfileIn, request: Request, claims: dict = Depends(auth.get_claims)):
+    """Finish setup for a signed-in account that has no Zephyr profile yet.
+
+    Only the verified token's own account is touched, and the role is the one the user picks.
+    """
+    rate_limit(f"complete:{client_ip(request)}", 10, 600)
+    uid = U(claims["sub"])
+    existing = await db.fetchrow("select * from zephyr.profiles where id=$1", uid)
+    if existing is not None:
+        return await profile_out(db.ser(existing))
+    email = (claims.get("email") or "").lower()
+    name = (claims.get("user_metadata") or {}).get("name") or auth.name_from_email(email)
+    row = await db.fetchrow(
+        "insert into zephyr.profiles (id, name, email, role) values ($1,$2,$3,$4) "
+        "on conflict (id) do update set updated_at=now() returning *", uid, name, email, body.role)
+    auth.invalidate_profile(str(uid))
+    return await profile_out(db.ser(row))
+
+
 @api.post("/auth/forgot")
 async def forgot(body: ForgotIn, request: Request):
     email = body.email.lower().strip()

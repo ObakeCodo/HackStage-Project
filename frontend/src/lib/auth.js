@@ -70,12 +70,40 @@ function RealAuthProvider({ children }) {
         const m = /invalid login credentials/i.test(error.message) ? 'Wrong email or password' : error.message;
         throw new Error(m);
       }
-      const p = await loadProfile();
       setSession(data.session);
       setBootError(null);
-      return p;
+      try {
+        return await loadProfile();
+      } catch (e) {
+        if (e?.response?.status === 403 && e?.response?.data?.detail === 'profile_missing') {
+          // Signed in, but no Zephyr profile yet: keep the session so the user can pick a type.
+          const err = new Error('This account has no Zephyr profile yet. Pick your account type to finish setup.');
+          err.code = 'profile_missing';
+          throw err;
+        }
+        await sb.auth.signOut();
+        setSession(null);
+        throw new Error(errMsg(e, "Couldn't load your account"));
+      }
     },
     [loadProfile],
+  );
+
+  const completeProfile = useCallback(
+    async (role) => {
+      const sb = await getSupabase();
+      const { data: s } = await sb.auth.getSession();
+      if (!s?.session) throw new Error('Your sign-in expired — log in again');
+      try {
+        const { data } = await api.post('/auth/complete-profile', { role });
+        setProfile(data);
+        setSession(s.session);
+        return data;
+      } catch (e) {
+        throw new Error(errMsg(e, "Couldn't finish setting up your account"));
+      }
+    },
+    [],
   );
 
   const signUp = useCallback(
@@ -107,11 +135,12 @@ function RealAuthProvider({ children }) {
       signIn,
       signUp,
       signOut,
+      completeProfile,
       loadProfile,
       setProfile,
       setSession,
     }),
-    [session, profile, bootError, signIn, signUp, signOut, loadProfile],
+    [session, profile, bootError, signIn, signUp, signOut, completeProfile, loadProfile],
   );
 
   return <AuthCtx.Provider value={value}>{children}</AuthCtx.Provider>;
