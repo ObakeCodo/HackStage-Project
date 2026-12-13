@@ -29,7 +29,7 @@ export default function AppLayout({ children }) {
 
   useEffect(() => {
     if (loading) return;
-    if (!session) router.replace('/login/');
+    if (!session) router.replace('/');  // signed out (or logged out): back to the landing page
     else if (profile?.needs_setup) router.replace('/setup/');
   }, [loading, session, profile, router]);
 

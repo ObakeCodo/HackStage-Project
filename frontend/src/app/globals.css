@@ -167,3 +167,10 @@
 .z-curtain-content[data-state="closed"] {
   animation: z-curtain-out 180ms cubic-bezier(0.55, 0, 1, 0.45) forwards;
 }
+
+/* Landing page: the example brief's rows and score bars appear once on load. */
+@keyframes lz-row-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes lz-bar-in { from { width: 0; } to { width: var(--lz-w); } }
+.lz-row { animation: lz-row-in 420ms cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--lz-delay, 0ms); }
+.lz-bar { width: var(--lz-w); animation: lz-bar-in 700ms cubic-bezier(.2,.7,.2,1) both; animation-delay: var(--lz-delay, 0ms); }
+@media (prefers-reduced-motion: reduce) { .lz-row, .lz-bar { animation: none; } }

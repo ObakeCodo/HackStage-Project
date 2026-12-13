@@ -39,7 +39,7 @@ export const AccountBadge = ({ collapsed }) => {
   const logout = async () => {
     close();
     await signOut();
-    router.replace('/login/');
+    router.replace('/');
   };
 
   const name = profile?.name || 'Account';

@@ -27,7 +27,7 @@ function LoginInner() {
   const [mode, setMode] = useState(params.get('tab') === 'signup' ? 'signup' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState('brand');
+  const [role, setRole] = useState(params.get('role') === 'artist' ? 'artist' : 'brand');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [needsProfile, setNeedsProfile] = useState(false);
@@ -73,7 +73,9 @@ function LoginInner() {
 
   return (
     <AuthShell testId="auth-card">
-      <AuthLogo />
+      <Link href="/" className="block rounded-md z-focus" aria-label="Back to the Zephyr home page" data-testid="auth-home-link">
+        <AuthLogo />
+      </Link>
       <Tabs value={mode} onValueChange={switchMode} className="mt-5">
         <TabsList className="h-auto w-full gap-0 rounded-none border-b border-z-divider bg-transparent p-0">
           <TabsTrigger value="login" data-testid="auth-tab-login" className={tab}>
