@@ -11,6 +11,7 @@ import { useAuth } from '@/lib/auth';
 import { fmtInt, fmtMoney, settingsOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useDrawers } from '@/components/zephyr/drawers';
+import { CreatorInsightCards, useCreatorInsights } from '@/components/zephyr/creator-insights';
 import { EmptyState } from '@/components/zephyr/empty-state';
 import { MatchRows } from '@/components/zephyr/match-rows';
 import { InlineError, SkeletonRows, StatTile, StatusPill, ZLabel, zb } from '@/components/zephyr/primitives';
@@ -139,6 +140,7 @@ function ArtistDashboard({ q }) {
   const { profile } = useAuth();
   const { currency } = settingsOf(profile);
   const [campaignsOpen, setCampaignsOpen] = useState(false);
+  const ins = useCreatorInsights();
   const d = q.data;
   const loading = q.isLoading;
   const s = d?.stats || {};
@@ -148,7 +150,7 @@ function ArtistDashboard({ q }) {
     <div className="space-y-4" data-testid="artist-dashboard">
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
         <StatTile testId="stat-profile-views" label="Profile views" value={fmtInt(s.profile_views)} size="lg" glow loading={loading} className="h-[142px]" />
-        <StatTile testId="stat-earnings" label="Earnings" value={fmtMoney(s.earnings_total, currency)} size="lg" loading={loading} className="h-[142px]" />
+        <StatTile testId="stat-earnings" label={d?.sample ? 'Earnings · sample' : 'Earnings'} value={fmtMoney(s.earnings_total, currency)} size="lg" loading={loading} className="h-[142px]" />
         <StatTile testId="stat-offers-received" label="Offers received" value={fmtInt(s.offers_received)} size="lg" loading={loading} className="h-[142px]" />
         <StatTile testId="stat-active-campaigns" label="Active campaigns" value={fmtInt(s.active_campaigns)} size="lg" loading={loading} className="h-[142px]" />
       </div>
@@ -170,7 +172,7 @@ function ArtistDashboard({ q }) {
       </button>
 
       <section data-testid="creator-posts-analytics" className="rounded-xl border border-z-border bg-z-s1 px-5 pb-3 pt-4">
-        <ZLabel className="mb-2">Posts analytics</ZLabel>
+        <ZLabel className="mb-2">Posts analytics{d?.posts?.length ? ' · sample data' : ''}</ZLabel>
         {loading ? (
           <SkeletonRows />
         ) : d?.posts?.length ? (
@@ -195,6 +197,8 @@ function ArtistDashboard({ q }) {
           <p className="py-6 font-sans text-[14px] text-z-t3">Connect a social account on the Account page to see your posts here.</p>
         )}
       </section>
+
+      <CreatorInsightCards insights={ins.data} loading={ins.isLoading} currency={currency} />
 
       <CampaignsDialog open={campaignsOpen} onOpenChange={setCampaignsOpen} d={d} currency={currency} />
     </div>
@@ -271,7 +275,7 @@ function CampaignList({ rows, empty, currency, testId }) {
             <p className="text-z-text">{c.name || c.goal}</p>
             <p className="text-[13px] text-z-t4">{c.brand || c.brand_name || 'Brandco'}{c.dates ? ` · ${c.dates}` : ''}</p>
           </div>
-          <span className="tabular-nums text-z-t3">{fmtMoney(c.payment ?? c.budget ?? 0, currency)}</span>
+          <span className="tabular-nums text-z-t3">{c.payment != null ? fmtMoney(c.payment, currency) : '—'}</span>
         </li>
       ))}
     </ul>

@@ -113,6 +113,26 @@ create table if not exists zephyr.social_accounts (
   primary key (profile_id, platform)
 );
 
+create table if not exists zephyr.creator_preferences (
+  profile_id uuid primary key references zephyr.profiles(id) on delete cascade,
+  rate_card jsonb not null default '[]'::jsonb,
+  brand_exclusions jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists zephyr.deliverables (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid unique references zephyr.matches(id) on delete cascade,
+  artist_id uuid not null references zephyr.profiles(id) on delete cascade,
+  campaign_id uuid references zephyr.campaigns(id) on delete set null,
+  title text not null,
+  due_date date,
+  post_url text,
+  status text not null default 'todo' check (status in ('todo','submitted','approved')),
+  created_at timestamptz not null default now()
+);
+create index if not exists deliverables_artist_idx on zephyr.deliverables (artist_id, due_date);
+
 alter table zephyr.profiles enable row level security;
 alter table zephyr.artist_personas enable row level security;
 alter table zephyr.briefs enable row level security;
@@ -120,6 +140,8 @@ alter table zephyr.matches enable row level security;
 alter table zephyr.campaigns enable row level security;
 alter table zephyr.partnership_codes enable row level security;
 alter table zephyr.social_accounts enable row level security;
+alter table zephyr.creator_preferences enable row level security;
+alter table zephyr.deliverables enable row level security;
 """
 
 

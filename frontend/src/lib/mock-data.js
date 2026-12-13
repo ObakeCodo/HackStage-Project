@@ -98,6 +98,16 @@ function getRole() {
   return window.localStorage.getItem('zephyr-mock-role') === 'artist' ? 'artist' : 'brand';
 }
 
+// Creator insights state for the demo (module scope so edits persist while the page is open).
+const MOCK_BRAND_EXCLUSIONS = ['Alcohol', 'Gambling', 'Politics', 'Weight loss', 'Adult content', 'Religion', 'Financial products'];
+const mockCreator = {
+  deliverables: [
+    { id: 'd1', title: 'Short-form video', due_date: '2026-12-20', post_url: null, status: 'todo', campaign: 'Summer push', brand: 'Brandco' },
+    { id: 'd2', title: 'Story + link', due_date: '2026-12-28', post_url: null, status: 'todo', campaign: 'Winter wrap', brand: 'Voltare' },
+  ],
+  preferences: { rate_card: [{ label: 'TikTok video', price: 1500 }, { label: 'Story set', price: 400 }], brand_exclusions: ['Gambling'], options: MOCK_BRAND_EXCLUSIONS },
+};
+
 const SCRIPT = { hook: "Hey — it's me.", scene_1: 'Quick cut of the product in daily use.', scene_2: 'Close-up reaction, genuine smile.', call_to_action: 'Link in bio, link in bio!' };
 
 function matchDetail(id, role) {
@@ -193,6 +203,35 @@ export async function mockRoute(method, url, { params, body } = {}) {
     const c = s.campaigns.find((x) => x.id === seg[1]);
     if (c) Object.assign(c, body);
     return c;
+  }
+
+  if (method === 'GET' && path === 'creator/insights') {
+    const connected = Object.values(s.social).some((a) => a.connected);
+    return {
+      brand_interest: { profile_views: s.profile_views ?? 482, brands: [
+        { brand: 'Voltare', goal: 'Energy drink', status: 'pending' }, { brand: 'Brandco', goal: 'Summer push', status: 'accepted' } ] },
+      deliverables: mockCreator.deliverables,
+      preferences: mockCreator.preferences,
+      payments: { sample: true, items: [
+        { id: 'p1', campaign: 'Summer push', brand: 'Brandco', amount: 3200, status: 'paid', date: '2026-11-20' },
+        { id: 'p2', campaign: 'Winter wrap', brand: 'Voltare', amount: 4000, status: 'pending', date: '2026-12-05' } ] },
+      connected_platforms: Object.keys(s.social).filter((k) => s.social[k].connected),
+      posts: { sample: true, items: connected ? s.posts : [] },
+      audience: connected ? { sample: true, age: [{ label: '18-24', pct: 46 }, { label: '25-34', pct: 31 }, { label: '35-44', pct: 15 }, { label: '45+', pct: 8 }],
+        gender: [{ label: 'Women', pct: 58 }, { label: 'Men', pct: 40 }, { label: 'Other', pct: 2 }],
+        countries: [{ label: 'Romania', pct: 52 }, { label: 'Italy', pct: 11 }, { label: 'Spain', pct: 6 }, { label: 'Germany', pct: 5 }, { label: 'Other', pct: 26 }],
+        active_hours: '18:00-22:00' } : null,
+      growth: connected ? { sample: true, points: [41200, 42100, 42900, 43800, 44600, 45300, 46100, 46900, 47400, 48200] } : null,
+    };
+  }
+  if (method === 'PUT' && path === 'me/creator-preferences') {
+    mockCreator.preferences = { rate_card: body.rate_card || [], brand_exclusions: body.brand_exclusions || [], options: MOCK_BRAND_EXCLUSIONS };
+    return mockCreator.preferences;
+  }
+  if (method === 'PUT' && seg[0] === 'deliverables') {
+    const d = mockCreator.deliverables.find((x) => x.id === seg[1]);
+    if (d) { d.post_url = body.post_url || null; if (body.status) d.status = body.status; }
+    return d;
   }
 
   if (method === 'GET' && path === 'analytics' && role === 'artist') {

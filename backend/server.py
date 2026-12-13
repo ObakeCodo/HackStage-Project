@@ -695,6 +695,15 @@ async def _recent_rows(brand_id: uuid.UUID, limit: int):
         "(pc.id is not null) desc, m.fit_score desc nulls first limit $2", brand_id, limit))
 
 
+SAMPLE_EARNINGS_TOTAL = 7200
+SAMPLE_POSTS = [
+    {"id": "sample-post-1", "platform": "tiktok", "title": "Studio session clip", "date": "2026-12-09",
+     "views": 41000, "likes": 3200, "comments": 180, "shares": 95, "is_sample": True},
+    {"id": "sample-post-2", "platform": "tiktok", "title": "Sneaker unboxing with the new track", "date": "2026-12-02",
+     "views": 27500, "likes": 2100, "comments": 96, "shares": 60, "is_sample": True},
+]
+
+
 @api.get("/dashboard")
 async def dashboard(p: dict = AnyUser):
     me_id = U(p["id"])
@@ -722,9 +731,18 @@ async def dashboard(p: dict = AnyUser):
         "join zephyr.profiles bp on bp.id=b.brand_id left join zephyr.partnership_codes pc on pc.match_id=m.id "
         "where m.artist_id=$1 and m.score_state='ready' order by (pc.id is not null) desc, m.updated_at desc limit 5",
         me_id))
-    return {"role": "artist", "has_data": True, "recent": db.ser_all(incoming),
+    creator = await _creator_analytics(p)
+    campaigns = creator["campaigns"]
+    connected = any(v["connected"] for v in creator["social"].values())
+    # Earnings and posts have no data source yet: they are labelled sample data in the response.
+    return {"role": "artist", "has_data": True, "recent": db.ser_all(incoming), "sample": True,
             "stats": {"profile_views": stats["profile_views"], "offers_received": stats["offers_received"],
-                      "active_campaigns": stats["active_campaigns"], "avg_fit": int(stats["avg_fit"] or 0)}}
+                      "active_campaigns": stats["active_campaigns"], "avg_fit": int(stats["avg_fit"] or 0),
+                      "earnings_total": SAMPLE_EARNINGS_TOTAL},
+            "offer_stats": creator["offer_stats"],
+            "campaigns": [c for c in campaigns if c["status"] != "completed"],
+            "pastCampaigns": [c for c in campaigns if c["status"] == "completed"],
+            "posts": SAMPLE_POSTS if connected else []}
 
 
 @api.get("/analytics")
@@ -817,18 +835,120 @@ async def _brand_analytics(p: dict):
             "recent": recent}
 
 
+# ---------------- creator insights (sample data is labelled per section) ----------------
+BRAND_EXCLUSIONS = ["Alcohol", "Gambling", "Politics", "Weight loss", "Adult content", "Religion", "Financial products"]
+SAMPLE_PAYMENTS = [
+    {"id": "sample-pay-1", "campaign": "Summer push", "brand": "Brandco", "amount": 3200, "status": "paid", "date": "2026-11-20"},
+    {"id": "sample-pay-2", "campaign": "Winter wrap", "brand": "Voltare", "amount": 4000, "status": "pending", "date": "2026-12-05"},
+]
+SAMPLE_AUDIENCE = {
+    "age": [{"label": "18-24", "pct": 46}, {"label": "25-34", "pct": 31}, {"label": "35-44", "pct": 15}, {"label": "45+", "pct": 8}],
+    "gender": [{"label": "Women", "pct": 58}, {"label": "Men", "pct": 40}, {"label": "Other", "pct": 2}],
+    "countries": [{"label": "Romania", "pct": 52}, {"label": "Italy", "pct": 11}, {"label": "Spain", "pct": 6},
+                  {"label": "Germany", "pct": 5}, {"label": "Other", "pct": 26}],
+    "active_hours": "18:00-22:00",
+}
+SAMPLE_GROWTH = [41200, 42100, 42900, 43800, 44600, 45300, 46100, 46900, 47400, 48200]
+
+
+class RateItemIn(BaseModel):
+    label: str = Field(min_length=1, max_length=60)
+    price: float = Field(ge=0, le=1_000_000_000)
+
+
+class PreferencesIn(BaseModel):
+    rate_card: list[RateItemIn] = Field(default_factory=list, max_length=12)
+    brand_exclusions: list[str] = Field(default_factory=list, max_length=10)
+
+
+class DeliverableIn(BaseModel):
+    post_url: Optional[str] = Field(default=None, max_length=500)
+    status: Optional[Literal["todo", "submitted"]] = None
+
+
+@api.get("/creator/insights")
+async def creator_insights(p: dict = Artist):
+    me_id = U(p["id"])
+    profile, brands, deliverables, prefs, social = await asyncio.gather(
+        db.fetchrow("select profile_views from zephyr.profiles where id=$1", me_id),
+        db.fetch(
+            "select coalesce(nullif(bp.company,''), bp.name) as brand, b.goal, pc.status, pc.created_at "
+            "from zephyr.partnership_codes pc join zephyr.matches m on m.id=pc.match_id "
+            "join zephyr.briefs b on b.id=m.brief_id join zephyr.profiles bp on bp.id=b.brand_id "
+            "where m.artist_id=$1 order by pc.created_at desc", me_id),
+        db.fetch(
+            "select d.id, d.title, d.due_date, d.post_url, d.status, c.name as campaign, "
+            "coalesce(nullif(bp.company,''), bp.name) as brand from zephyr.deliverables d "
+            "left join zephyr.campaigns c on c.id=d.campaign_id "
+            "left join zephyr.profiles bp on bp.id=c.brand_id "
+            "where d.artist_id=$1 order by d.due_date nulls last, d.created_at", me_id),
+        db.fetchrow("select rate_card, brand_exclusions from zephyr.creator_preferences where profile_id=$1", me_id),
+        db.fetch("select platform from zephyr.social_accounts where profile_id=$1 and connected", me_id))
+    connected = bool(social)
+    return {
+        "brand_interest": {"profile_views": profile["profile_views"], "brands": db.ser_all(brands)},
+        "deliverables": db.ser_all(deliverables),
+        "preferences": {"rate_card": db.ser(prefs)["rate_card"] if prefs else [],
+                        "brand_exclusions": db.ser(prefs)["brand_exclusions"] if prefs else [],
+                        "options": BRAND_EXCLUSIONS},
+        "payments": {"sample": True, "items": SAMPLE_PAYMENTS},
+        "connected_platforms": [r["platform"] for r in social],
+        # Platform data exists only for connected accounts; without one these stay empty.
+        "posts": {"sample": True, "items": SAMPLE_POSTS if connected else []},
+        "audience": {"sample": True, **SAMPLE_AUDIENCE} if connected else None,
+        "growth": {"sample": True, "points": SAMPLE_GROWTH} if connected else None,
+    }
+
+
+@api.put("/me/creator-preferences")
+async def put_creator_preferences(body: PreferencesIn, p: dict = Artist):
+    bad = [x for x in body.brand_exclusions if x not in BRAND_EXCLUSIONS]
+    if bad:
+        raise HTTPException(status_code=400, detail="Pick the brand exclusions from the list")
+    rate_card = [{"label": r.label.strip(), "price": round(r.price, 2)} for r in body.rate_card]
+    await db.execute(
+        "insert into zephyr.creator_preferences (profile_id, rate_card, brand_exclusions, updated_at) "
+        "values ($1,$2,$3,now()) on conflict (profile_id) do update set rate_card=excluded.rate_card, "
+        "brand_exclusions=excluded.brand_exclusions, updated_at=now()",
+        U(p["id"]), rate_card, sorted(set(body.brand_exclusions)))
+    return {"rate_card": rate_card, "brand_exclusions": sorted(set(body.brand_exclusions))}
+
+
+@api.put("/deliverables/{deliverable_id}")
+async def update_deliverable(deliverable_id: str, body: DeliverableIn, p: dict = Artist):
+    did = U(deliverable_id)
+    owner = await db.fetchval("select artist_id from zephyr.deliverables where id=$1", did)
+    if owner is None or str(owner) != p["id"]:
+        raise HTTPException(status_code=404, detail="Not found")
+    url = body.post_url.strip() if body.post_url is not None else None
+    if url and not url.startswith(("https://", "http://")):
+        raise HTTPException(status_code=400, detail="The post link must start with https://")
+    row = await db.fetchrow(
+        "update zephyr.deliverables set post_url=case when $2::text is null then post_url else nullif($2,'') end, "
+        "status=coalesce($3, status) where id=$1 returning id, title, due_date, post_url, status",
+        did, url, body.status)
+    return db.ser(row)
+
+
 # ---------------- vault (public, tokenized) ----------------
+_OFFER_SELECT = (
+    "select pc.*, m.fit_score, m.artist_id, m.brief_id, a.name as artist_name, b.goal, b.brand_id, "
+    "coalesce(nullif(bp.company,''), bp.name) as brand_name, bp.name as brand_contact, bp.email as brand_email, "
+    "bp.settings as brand_settings, c.name as campaign_name "
+    "from zephyr.partnership_codes pc join zephyr.matches m on m.id=pc.match_id "
+    "join zephyr.profiles a on a.id=m.artist_id join zephyr.briefs b on b.id=m.brief_id "
+    "join zephyr.profiles bp on bp.id=b.brand_id left join zephyr.campaigns c on c.brief_id=b.id "
+)
+
+
 async def _vault_row(token: str):
     if not token or len(token) < 20 or len(token) > 64:
         return None
-    return await db.fetchrow(
-        "select pc.*, m.fit_score, m.artist_id, m.brief_id, a.name as artist_name, b.goal, b.brand_id, "
-        "coalesce(nullif(bp.company,''), bp.name) as brand_name, bp.name as brand_contact, bp.email as brand_email, "
-        "bp.settings as brand_settings, c.name as campaign_name "
-        "from zephyr.partnership_codes pc join zephyr.matches m on m.id=pc.match_id "
-        "join zephyr.profiles a on a.id=m.artist_id join zephyr.briefs b on b.id=m.brief_id "
-        "join zephyr.profiles bp on bp.id=b.brand_id left join zephyr.campaigns c on c.brief_id=b.id "
-        "where pc.token=$1 limit 1", token)
+    return await db.fetchrow(_OFFER_SELECT + "where pc.token=$1 limit 1", token)
+
+
+async def _offer_row_for_match(match_id: uuid.UUID):
+    return await db.fetchrow(_OFFER_SELECT + "where pc.match_id=$1 limit 1", match_id)
 
 
 def _vault_out(r) -> dict:
@@ -853,13 +973,18 @@ async def vault_respond(token: str, body: VaultRespond, request: Request):
         raise HTTPException(status_code=404, detail="This partnership link is invalid or has expired")
     if r["status"] != "pending":
         return _vault_out(r)
-    accepted = body.action == "accept"
+    await _apply_offer_response(r, body.action == "accept", request)
+    return _vault_out(await _vault_row(token))
+
+
+async def _apply_offer_response(r, accepted: bool, request: Request):
+    """Record the artist's answer, update the match and campaign, and tell the brand by email."""
     async with db.pool.acquire() as c:
         async with c.transaction():
             n = await c.execute("update zephyr.partnership_codes set status=$2, responded_at=now() "
                                 "where id=$1 and status='pending'", r["id"], "accepted" if accepted else "declined")
             if n.endswith(" 0"):
-                return _vault_out(await _vault_row(token))
+                return
             await c.execute("update zephyr.matches set status=$2, updated_at=now() where id=$1",
                             r["match_id"], "matched" if accepted else "pending")
             if accepted:
@@ -867,6 +992,12 @@ async def vault_respond(token: str, body: VaultRespond, request: Request):
                     "update zephyr.campaigns set artist_id=$2, match_id=$3, stage=case when stage='prospecting' "
                     "then 'in_progress' else stage end, updated_at=now() where brief_id=$1 and artist_id is null",
                     r["brief_id"], r["artist_id"], r["match_id"])
+                # Default deliverable; the creator can change the due date and add the post link.
+                await c.execute(
+                    "insert into zephyr.deliverables (match_id, artist_id, campaign_id, title, due_date) values "
+                    "($1, $2, (select id from zephyr.campaigns where brief_id=$3 and artist_id=$2 limit 1), "
+                    "'Short-form video', current_date + 14) on conflict (match_id) do nothing",
+                    r["match_id"], r["artist_id"], r["brief_id"])
     settings = r["brand_settings"] or {}
     if settings.get("email_notifications", True):
         subject, html_body, text = mail.response_email(
@@ -876,6 +1007,20 @@ async def vault_respond(token: str, body: VaultRespond, request: Request):
             await mail.send_email(mail.resolve_recipient(r["brand_email"]), subject, html_body, text)
         except (mail.EmailError, ValueError) as e:
             log.warning("brand notification failed: %s", e)
+
+
+@api.post("/matches/{match_id}/respond")
+async def artist_respond(match_id: str, body: VaultRespond, request: Request, p: dict = Artist):
+    r = await _offer_row_for_match(U(match_id))
+    if r is None or str(r["artist_id"]) != p["id"]:
+        raise HTTPException(status_code=404, detail="Not found")
+    if r["status"] != "pending":
+        return {"status": r["status"]}
+    await _apply_offer_response(r, body.action == "accept", request)
+    fresh_row = await _offer_row_for_match(U(match_id))
+    return {"status": fresh_row["status"]}
+
+
     return _vault_out(await _vault_row(token))
 
 

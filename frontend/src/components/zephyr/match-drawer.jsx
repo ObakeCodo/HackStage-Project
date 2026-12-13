@@ -217,11 +217,6 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
                     )}
                   </>
                 )}
-                {!isBrand && pc.status === 'pending' && (
-                  <p className="mt-3 font-sans text-[13px] text-z-t3" data-testid="match-drawer-artist-pending-note">
-                    Open the partnership link in your email to accept or decline.
-                  </p>
-                )}
               </section>
             )}
           </>
@@ -245,13 +240,48 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
             View script
           </Button>
         )}
-        {!isBrand && d && !m?.script_approved && (
+        {!isBrand && d && pc?.status === 'pending' && <ArtistOfferActions matchId={matchId} />}
+        {!isBrand && d && !m?.script_approved && pc?.status !== 'pending' && (
           <span className="flex-1 text-center font-sans text-[13px] text-z-t4" data-testid="match-drawer-artist-status">
             {statusLabel(m?.status)}
           </span>
         )}
       </footer>
     </SideDrawer>
+  );
+};
+
+const ArtistOfferActions = ({ matchId }) => {
+  const qc = useQueryClient();
+  const respond = useMutation({
+    mutationFn: (action) => post(`/matches/${matchId}/respond`, { action }),
+    onSuccess: (res, action) => {
+      invalidateAll(qc, matchId);
+      toast.success(action === 'accept' ? 'Offer accepted' : 'Offer declined');
+    },
+    onError: (e) => toast.error(errMsg(e, "Couldn't save your answer")),
+  });
+  return (
+    <>
+      <Button
+        type="button"
+        onClick={() => respond.mutate('decline')}
+        disabled={respond.isPending}
+        data-testid="match-drawer-decline-offer-button"
+        className={cn(zb.outline, 'flex-1')}
+      >
+        Decline
+      </Button>
+      <Button
+        type="button"
+        onClick={() => respond.mutate('accept')}
+        disabled={respond.isPending}
+        data-testid="match-drawer-accept-offer-button"
+        className={cn(zb.primary, 'flex-1')}
+      >
+        {respond.isPending ? 'Saving…' : 'Accept'}
+      </Button>
+    </>
   );
 };
 
