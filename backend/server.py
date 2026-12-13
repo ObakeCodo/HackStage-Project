@@ -130,6 +130,13 @@ class CampaignPatch(BaseModel):
     stage: Optional[Literal["prospecting", "in_progress", "live", "completed"]] = None
 
 
+class SocialIn(BaseModel):
+    connected: bool
+
+
+SOCIAL_PLATFORMS = ("tiktok", "youtube", "instagram", "spotify")
+
+
 class VaultRespond(BaseModel):
     action: Literal["accept", "decline"]
 
@@ -697,7 +704,62 @@ async def dashboard(p: dict = AnyUser):
 
 
 @api.get("/analytics")
-async def analytics(p: dict = Brand):
+async def analytics(p: dict = AnyUser):
+    if p["role"] == "artist":
+        return await _creator_analytics(p)
+    return await _brand_analytics(p)
+
+
+async def _creator_analytics(p: dict):
+    me_id = U(p["id"])
+    social_rows, offer_row, camp_rows = await asyncio.gather(
+        db.fetch("select platform, connected, is_sample from zephyr.social_accounts where profile_id=$1", me_id),
+        db.fetchrow(
+            "select count(*) as total, count(*) filter (where pc.status='accepted') as accepted, "
+            "count(*) filter (where pc.status='declined') as declined from zephyr.partnership_codes pc "
+            "join zephyr.matches m on m.id=pc.match_id where m.artist_id=$1", me_id),
+        db.fetch(
+            "select distinct on (c.id) c.id, c.name, c.stage, c.created_at, "
+            "coalesce(nullif(bp.company,''), bp.name) as brand from zephyr.campaigns c "
+            "join zephyr.briefs b on b.id=c.brief_id join zephyr.profiles bp on bp.id=c.brand_id "
+            "join zephyr.matches m on m.brief_id=c.brief_id and m.artist_id=$1 "
+            "join zephyr.partnership_codes pc on pc.match_id=m.id and pc.status='accepted' "
+            "order by c.id", me_id))
+    saved = {r["platform"]: r for r in social_rows}
+    social = {}
+    for key in SOCIAL_PLATFORMS:
+        r = saved.get(key)
+        connected = bool(r and r["connected"])
+        # No platform OAuth yet, so a connection is labelled as sample data, never as live.
+        social[key] = {"connected": connected, "handle": None,
+                       "source": ("sample" if connected else "restricted" if key == "spotify" else None),
+                       "followers": None, "views_30d": None, "likes_30d": None, "engagement_rate": None}
+    total = offer_row["total"]
+    accepted = offer_row["accepted"]
+    offer_stats = {"total": total, "accepted": accepted, "declined": offer_row["declined"],
+                   "acceptance_rate": round(accepted / total * 100) if total else 0}
+    campaigns = [{"id": str(c["id"]), "name": c["name"], "brand": c["brand"], "dates": c["created_at"].date().isoformat(),
+                  "status": c["stage"], "payment": None, "deliverables": None, "views": None, "likes": None,
+                  "comments": None, "shares": None, "engagement_rate": None, "earnings": None}
+                 for c in sorted(camp_rows, key=lambda c: c["created_at"], reverse=True)]
+    return {"social": social, "posts": [], "offer_stats": offer_stats, "campaigns": campaigns}
+
+
+@api.put("/me/social/{platform}")
+async def set_social(platform: str, body: SocialIn, p: dict = Artist):
+    if platform not in SOCIAL_PLATFORMS:
+        raise HTTPException(status_code=404, detail="Unknown platform")
+    if platform == "spotify" and body.connected:
+        raise HTTPException(status_code=400, detail="Spotify needs developer approval before it can connect")
+    await db.execute(
+        "insert into zephyr.social_accounts (profile_id, platform, connected, is_sample, connected_at) "
+        "values ($1,$2,$3,true,$4) on conflict (profile_id, platform) do update set connected=excluded.connected, "
+        "is_sample=true, connected_at=excluded.connected_at",
+        U(p["id"]), platform, body.connected, datetime.now(timezone.utc) if body.connected else None)
+    return {"platform": platform, "connected": body.connected, "source": "sample" if body.connected else None}
+
+
+async def _brand_analytics(p: dict):
     me_id = U(p["id"])
     camp_rows, stats, recent = await asyncio.gather(
         db.fetch("select budget, created_at from zephyr.campaigns where brand_id=$1", me_id),

@@ -104,12 +104,22 @@ create table if not exists zephyr.partnership_codes (
   created_at timestamptz not null default now()
 );
 
+create table if not exists zephyr.social_accounts (
+  profile_id uuid not null references zephyr.profiles(id) on delete cascade,
+  platform text not null check (platform in ('tiktok','youtube','instagram','spotify')),
+  connected boolean not null default false,
+  is_sample boolean not null default true,
+  connected_at timestamptz,
+  primary key (profile_id, platform)
+);
+
 alter table zephyr.profiles enable row level security;
 alter table zephyr.artist_personas enable row level security;
 alter table zephyr.briefs enable row level security;
 alter table zephyr.matches enable row level security;
 alter table zephyr.campaigns enable row level security;
 alter table zephyr.partnership_codes enable row level security;
+alter table zephyr.social_accounts enable row level security;
 """
 
 

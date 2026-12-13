@@ -253,14 +253,14 @@ function CreatorAnalytics() {
                         <td className="py-2.5 text-z-t3">{c.brand}</td>
                         <td className="py-2.5 text-z-t3">{c.dates}</td>
                         <td className="py-2.5 capitalize text-z-t3">{String(c.status || '').replace('_', ' ')}</td>
-                        <td className="py-2.5 text-right tabular-nums">{fmtMoney(c.payment, currency)}</td>
+                        <td className="py-2.5 text-right tabular-nums">{c.payment != null ? fmtMoney(c.payment, currency) : '—'}</td>
                         <td className="py-2.5 text-right tabular-nums">{c.deliverables}</td>
-                        <td className="py-2.5 text-right tabular-nums">{fmtInt(c.views)}</td>
-                        <td className="py-2.5 text-right tabular-nums">{fmtInt(c.likes)}</td>
-                        <td className="py-2.5 text-right tabular-nums">{fmtInt(c.comments)}</td>
-                        <td className="py-2.5 text-right tabular-nums">{fmtInt(c.shares)}</td>
-                        <td className="py-2.5 text-right tabular-nums">{c.engagement_rate}%</td>
-                        <td className="py-2.5 text-right tabular-nums">{fmtMoney(c.earnings, currency)}</td>
+                        <td className="py-2.5 text-right tabular-nums">{c.views != null ? fmtInt(c.views) : '—'}</td>
+                        <td className="py-2.5 text-right tabular-nums">{c.likes != null ? fmtInt(c.likes) : '—'}</td>
+                        <td className="py-2.5 text-right tabular-nums">{c.comments != null ? fmtInt(c.comments) : '—'}</td>
+                        <td className="py-2.5 text-right tabular-nums">{c.shares != null ? fmtInt(c.shares) : '—'}</td>
+                        <td className="py-2.5 text-right tabular-nums">{c.engagement_rate != null ? `${c.engagement_rate}%` : '—'}</td>
+                        <td className="py-2.5 text-right tabular-nums">{c.earnings != null ? fmtMoney(c.earnings, currency) : '—'}</td>
                       </tr>
                     ))}
                   </tbody>
