@@ -9,17 +9,22 @@ import { InlineError } from '@/components/zephyr/primitives';
 import { useAuth } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 
-const KEY = 'zephyr-sidebar-collapsed';
+const KEY = 'zephyr-sidebar-pinned';
 
 export default function AppLayout({ children }) {
   const { loading, session, profile, bootError, loadProfile } = useAuth();
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState(false);
+  // Pinned = the rail is locked open (persisted). Hovered = the rail is previewing open. Either one
+  // means the rail is visibly open, so content shifts right for both — `open` below is what `main`'s
+  // padding follows, while `pinned` alone is what's saved to localStorage.
+  const [pinned, setPinned] = useState(true);
+  const [hovered, setHovered] = useState(false);
+  const open = pinned || hovered;
 
   useEffect(() => {
     const saved = window.localStorage.getItem(KEY);
-    if (saved !== null) setCollapsed(saved === '1');
-    else if (window.innerWidth < 1024) setCollapsed(true);
+    if (saved !== null) setPinned(saved === '1');
+    else if (window.innerWidth < 1024) setPinned(false);
   }, []);
 
   useEffect(() => {
@@ -28,21 +33,24 @@ export default function AppLayout({ children }) {
     else if (profile?.needs_setup) router.replace('/setup/');
   }, [loading, session, profile, router]);
 
-  const toggle = () =>
-    setCollapsed((c) => {
-      window.localStorage.setItem(KEY, c ? '0' : '1');
-      return !c;
-    });
+  const onPin = () => {
+    setPinned(true);
+    window.localStorage.setItem(KEY, '1');
+  };
+  const onUnpin = () => {
+    setPinned(false);
+    window.localStorage.setItem(KEY, '0');
+  };
 
   const ready = !!(session && profile && !profile.needs_setup);
 
   return (
     <DrawerHost>
       <div className="min-h-dvh bg-z-canvas">
-        {ready && <Sidebar collapsed={collapsed} onToggle={toggle} />}
+        {ready && <Sidebar pinned={pinned} onPin={onPin} onUnpin={onUnpin} onHoverChange={setHovered} />}
         <main
           data-testid="app-main"
-          className={cn('min-h-dvh transition-[padding] duration-200 ease-out', ready ? (collapsed ? 'pl-[66px]' : 'pl-[246px]') : 'pl-0')}
+          className={cn('min-h-dvh transition-[padding] duration-200 ease-out', ready ? (open ? 'pl-[246px]' : 'pl-[66px]') : 'pl-0')}
         >
           <div className="w-full max-w-[1480px] px-5 py-8 md:px-8 lg:pb-12 lg:pt-[58px]">
             {ready ? (
