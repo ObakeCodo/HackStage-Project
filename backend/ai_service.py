@@ -19,13 +19,24 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 # Native Gemini endpoint. New AI Studio keys (AQ. prefix) are rejected by the OpenAI-compatible one.
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 
-# Order matters: Gemini first, then OpenRouter's free router, then a fixed free model.
-# Free model IDs rotate on OpenRouter: verify them at openrouter.ai/models.
-MODEL_CHAIN = [
-    {"provider": "gemini", "model": "gemini-2.5-flash", "max_tokens": 2000},
-    {"provider": "openrouter", "model": "openrouter/free", "max_tokens": 2000},
-    {"provider": "openrouter", "model": "google/gemma-4-31b-it:free", "max_tokens": 2000},
-]
+# Order matters: Gemini models first, then OpenRouter's free router, then a fixed free model.
+# Gemini model IDs retire over time (gemini-2.5-flash is closed to new keys). Override the Gemini list without a code
+# change with GEMINI_MODELS=model-a,model-b in backend/.env. Free OpenRouter IDs rotate too: check openrouter.ai/models.
+DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+
+
+def _model_chain() -> list[dict]:
+    names = [m.strip() for m in os.environ.get("GEMINI_MODELS", "").split(",") if m.strip()] or DEFAULT_GEMINI_MODELS
+    return [{"provider": "gemini", "model": m, "max_tokens": 2000} for m in names] + [
+        {"provider": "openrouter", "model": "openrouter/free", "max_tokens": 2000},
+        {"provider": "openrouter", "model": "google/gemma-4-31b-it:free", "max_tokens": 2000},
+    ]
+
+
+def _thinking(model: str) -> dict:
+    """Keep hidden thinking small so it doesn't eat the output budget. Gemini 2.5 uses a token budget, 3.x a level."""
+    return {"thinkingBudget": 0} if model.startswith("gemini-2.") else {"thinkingLevel": "minimal"}
+
 
 PROVIDER_KEYS = {"gemini": "GEMINI_API_KEY", "openrouter": "OPENROUTER_API_KEY"}
 
@@ -51,10 +62,10 @@ def _parse_json(text: str):
 
 async def complete_json(system: str, user: str, validate, temperature: float = 0.2, timeout: float = 35.0,
                         max_tokens: int | None = None):
-    """Try each model in MODEL_CHAIN; return (validated_data, model_used). Raise AIUnavailable if all fail."""
+    """Try each model in _model_chain(); return (validated_data, model_used). Raise AIUnavailable if all fail."""
     errors = []
     async with httpx.AsyncClient(timeout=httpx.Timeout(timeout)) as client:
-        for step in MODEL_CHAIN:
+        for step in _model_chain():
             provider = step["provider"]
             key = os.environ.get(PROVIDER_KEYS[provider], "")
             if not key:
@@ -70,7 +81,7 @@ async def complete_json(system: str, user: str, validate, temperature: float = 0
                         "temperature": temperature,
                         "maxOutputTokens": max_tokens or step["max_tokens"],
                         "responseMimeType": "application/json",
-                        "thinkingConfig": {"thinkingBudget": 0},  # no hidden thinking tokens eating the output budget
+                        "thinkingConfig": _thinking(step["model"]),
                     },
                 }
             else:
@@ -120,7 +131,7 @@ from constants import FIT_MISSING_SCORE, FIT_WEIGHTS, SAFETY_CAP, SAFETY_CAP_BEL
 
 CRITERIA = list(FIT_WEIGHTS)
 SCORE_BATCH = 4          # creators per AI call
-SCORE_MAX_TOKENS = 4000  # 7 sub-scores with reasons per creator need more room than the default
+SCORE_MAX_TOKENS = 8000  # 7 sub-scores with reasons per creator need more room than the default
 
 FIT_SYSTEM = f"""You are Zephyr's campaign-matching analyst for a creator marketplace based in Romania.
 A brand wrote a campaign brief. Score every creator against it on 7 criteria, each an integer from 0 to 100:
