@@ -24,8 +24,13 @@ def supabase_url() -> str:
 
 
 def _service_headers() -> dict:
-    key = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
-    return {"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"}
+    key = os.environ["SUPABASE_SERVICE_ROLE_KEY"].strip()
+    headers = {"apikey": key, "Content-Type": "application/json"}
+    # New secret keys (sb_secret_...) are not JWTs: Supabase rejects them in the Authorization header.
+    # Legacy service_role keys are JWTs and still go there too.
+    if not key.startswith("sb_"):
+        headers["Authorization"] = f"Bearer {key}"
+    return headers
 
 
 def _jwks_client() -> PyJWKClient:
