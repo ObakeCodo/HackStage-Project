@@ -4,6 +4,8 @@
  *  on localhost with zero backend/Supabase setup. Swap back to the real `api.js` once real
  *  credentials are wired up. */
 
+import { DEFAULT_OPTIONS } from '@/components/zephyr/form-bits';
+
 const GENRES = ['Music', 'Entertainment', 'Comedy', 'Lifestyle', 'Fashion & Beauty', 'Food & Drink', 'Gaming', 'Tech', 'Fitness & Wellness', 'Travel', 'Education', 'Sports', 'Art & Design', 'Other'];
 
 const now = () => new Date().toISOString();
@@ -151,7 +153,7 @@ export async function mockRoute(method, url, { params, body } = {}) {
 
   await new Promise((r) => setTimeout(r, 90)); // feels like a real request
 
-  if (method === 'GET' && path === 'config') return { supabase_url: '', supabase_anon_key: '', genres: GENRES };
+  if (method === 'GET' && path === 'config') return { supabase_url: '', supabase_anon_key: '', genres: GENRES, options: DEFAULT_OPTIONS };
   if (method === 'GET' && path === 'genres') return GENRES;
 
   if (method === 'GET' && path === 'dashboard') {
@@ -259,18 +261,20 @@ export async function mockRoute(method, url, { params, body } = {}) {
   }
 
   if (method === 'POST' && path === 'briefs') {
+    const TIER_MIN = { nano: 0, micro: 10000, mid: 100000, macro: 500000, mega: 1000000 };
+    const size = body.target_audience_size ?? Math.min(...(body.criteria?.size_tiers || ['nano']).map((t) => TIER_MIN[t] ?? 0));
     const n = s.campaigns.length + 1;
     const id = `b${n}`;
     const camp = {
       id: `c${n}`, name: body.goal, budget: body.budget, stage: 'prospecting', brief_id: id, goal: body.goal,
-      target_genre: body.target_genre, target_audience_size: body.target_audience_size, created_at: now(),
+      target_genre: body.target_genre, target_audience_size: size, created_at: now(),
       fit_score: null, computing: true, avatars: [], artist_count: 0, offers: 0, accepted_artist: null, script_status: null,
     };
     store.brand.campaigns.unshift(camp);
-    return { brief: { id, goal: body.goal, budget: body.budget, target_genre: body.target_genre, target_audience_size: body.target_audience_size, created_at: now() }, campaign_id: camp.id, match_count: 0 };
+    return { brief: { id, goal: body.goal, budget: body.budget, target_genre: body.target_genre, target_audience_size: size, criteria: body.criteria || {}, created_at: now() }, campaign_id: camp.id, match_count: 0, considered: 0, filtered_out: {} };
   }
 
-  if (method === 'PUT' && path === 'me') return { __patch: { name: body.name, email: body.email, company: body.company } };
+  if (method === 'PUT' && path === 'me') return { __patch: { name: body.name, email: body.email, company: body.company, ...(body.industry !== undefined ? { industry: body.industry } : {}) } };
   if (method === 'PUT' && path === 'me/settings') return { __patch: { settings: body } };
   if (method === 'POST' && path === 'me/avatar') return { __patch: {} };
   if (method === 'PUT' && path === 'artist/setup') return { __patch: { needs_setup: false, name: body.name, persona: body } };

@@ -16,6 +16,7 @@ import { digitsOnly, fmtInt } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { AuthLogo, AuthShell, FieldLabel, FormError, authInput } from '@/components/zephyr/auth-shell';
 import { zb } from '@/components/zephyr/primitives';
+import { ChipGroup, GENDER_LABELS, PLATFORM_LABELS, optionsOf } from '@/components/zephyr/form-bits';
 
 function SetupInner() {
   const { loading, session, profile, setProfile } = useAuth();
@@ -25,8 +26,12 @@ function SetupInner() {
   const editing = params.get('edit') === '1' && profile && !profile.needs_setup;
   const cfg = useQuery({ queryKey: ['config'], queryFn: getConfig, staleTime: Infinity });
   const genres = cfg.data?.genres || [];
+  const opt = optionsOf(cfg.data);
 
-  const [f, setF] = useState({ name: '', genre: '', audience: '', engagement: '', location: '', bio: '' });
+  const [f, setF] = useState({
+    name: '', genre: '', audience: '', engagement: '', location: '', bio: '',
+    platforms: {}, formats: [], languages: [], countries: [], ages: [], gender: 'any',
+  });
   const [errors, setErrors] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -46,6 +51,12 @@ function SetupInner() {
       engagement: p.engagement_rate != null ? String(p.engagement_rate) : '',
       location: p.location || '',
       bio: p.bio || '',
+      platforms: Object.fromEntries((p.extras?.platforms || []).map((x) => [x.platform, String(x.followers ?? '')])),
+      formats: p.extras?.formats || [],
+      languages: p.extras?.languages || [],
+      countries: p.extras?.audience?.countries || [],
+      ages: p.extras?.audience?.age_ranges || [],
+      gender: p.extras?.audience?.gender || 'any',
     });
   }, [profile]);
 
@@ -57,6 +68,9 @@ function SetupInner() {
     if (f.audience === '') errs.audience = 'Enter your total audience size';
     const eng = Number(String(f.engagement).replace(',', '.'));
     if (f.engagement === '' || Number.isNaN(eng) || eng < 0 || eng > 100) errs.engagement = 'Enter a percentage between 0 and 100';
+    const plats = Object.keys(f.platforms);
+    if (!plats.length) errs.platforms = 'Pick at least one platform you post on';
+    else if (plats.some((k) => f.platforms[k] === '')) errs.platforms = 'Enter your followers for each platform';
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -68,6 +82,12 @@ function SetupInner() {
         engagement_rate: eng,
         location: f.location.trim(),
         bio: f.bio.trim(),
+        extras: {
+          platforms: Object.entries(f.platforms).map(([platform, followers]) => ({ platform, followers: Number(followers) })),
+          formats: f.formats,
+          languages: f.languages,
+          audience: { countries: f.countries, age_ranges: f.ages, gender: f.gender },
+        },
       });
       setProfile(p);
       qc.invalidateQueries();
@@ -82,7 +102,7 @@ function SetupInner() {
   if (!profile || profile.role !== 'artist') return <main className="min-h-dvh bg-z-canvas" />;
 
   return (
-    <AuthShell width={480} testId="artist-setup-card">
+    <AuthShell width={560} testId="artist-setup-card">
       <AuthLogo />
       <h1 className="mt-6 font-display text-[22px] font-medium text-z-text">{editing ? 'Edit creator profile' : 'Set up your creator profile'}</h1>
       <p className="mt-1 font-sans text-[14px] text-z-t3">
@@ -151,12 +171,70 @@ function SetupInner() {
             value={f.bio}
             maxLength={280}
             rows={3}
-            placeholder="What you make and who listens"
+            placeholder="What you make and who watches or listens"
             onChange={(e) => setF({ ...f, bio: e.target.value })}
             data-testid="artist-setup-bio-input"
             className="z-field h-auto min-h-[84px] resize-none bg-z-s2 py-2.5 text-[14px]"
           />
           <p className="mt-1 text-right font-sans text-[11px] text-z-t4">{f.bio.length}/280</p>
+        </div>
+        <div className="space-y-3 border-t border-z-border pt-4" data-testid="artist-setup-platforms-section">
+          <div>
+            <FieldLabel>Where you post</FieldLabel>
+            <ChipGroup
+              options={opt.platforms}
+              labels={PLATFORM_LABELS}
+              value={Object.keys(f.platforms)}
+              onChange={(list) => setF((prev) => ({ ...prev, platforms: Object.fromEntries(list.map((k) => [k, prev.platforms[k] ?? ''])) }))}
+              testId="artist-setup-platforms"
+              invalid={!!errors.platforms}
+            />
+          </div>
+          {Object.keys(f.platforms).length > 0 && (
+            <div className="grid grid-cols-2 gap-3">
+              {Object.keys(f.platforms).map((k) => (
+                <div key={k}>
+                  <FieldLabel htmlFor={`su-fol-${k}`}>{PLATFORM_LABELS[k] || k} followers</FieldLabel>
+                  <Input
+                    id={`su-fol-${k}`}
+                    inputMode="numeric"
+                    placeholder="50,000"
+                    value={f.platforms[k] !== '' ? fmtInt(f.platforms[k]) : ''}
+                    onChange={(e) => setF((prev) => ({ ...prev, platforms: { ...prev.platforms, [k]: digitsOnly(e.target.value).slice(0, 10) } }))}
+                    data-testid={`artist-setup-followers-${k}`}
+                    className={authInput}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+          {errors.platforms && <p className="font-sans text-[12px] text-z-err">{errors.platforms}</p>}
+          <div>
+            <FieldLabel>Content you make (optional)</FieldLabel>
+            <ChipGroup options={opt.formats} value={f.formats} onChange={(v) => setF((prev) => ({ ...prev, formats: v }))} testId="artist-setup-formats" />
+          </div>
+          <div>
+            <FieldLabel>Languages (optional)</FieldLabel>
+            <ChipGroup options={opt.languages} value={f.languages} onChange={(v) => setF((prev) => ({ ...prev, languages: v }))} testId="artist-setup-languages" />
+          </div>
+        </div>
+        <div className="space-y-3 border-t border-z-border pt-4" data-testid="artist-setup-audience-section">
+          <div>
+            <p className="font-sans text-[14px] text-z-t2">Your audience (optional)</p>
+            <p className="font-sans text-[12px] text-z-t4">Self-reported until you connect your accounts. Brands match on this.</p>
+          </div>
+          <div>
+            <FieldLabel>Top countries, up to 5</FieldLabel>
+            <ChipGroup options={opt.countries} value={f.countries} max={5} onChange={(v) => setF((prev) => ({ ...prev, countries: v }))} testId="artist-setup-countries" />
+          </div>
+          <div>
+            <FieldLabel>Main age ranges</FieldLabel>
+            <ChipGroup options={opt.age_ranges} value={f.ages} onChange={(v) => setF((prev) => ({ ...prev, ages: v }))} testId="artist-setup-ages" />
+          </div>
+          <div>
+            <FieldLabel>Gender split</FieldLabel>
+            <ChipGroup multi={false} options={opt.gender_skews} labels={GENDER_LABELS} value={f.gender} onChange={(v) => setF((prev) => ({ ...prev, gender: v }))} testId="artist-setup-gender" />
+          </div>
         </div>
         <FormError testId="artist-setup-error">{errors.form}</FormError>
         <div className="flex items-center justify-between gap-3 pt-1">

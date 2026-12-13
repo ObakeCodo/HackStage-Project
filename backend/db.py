@@ -133,6 +133,12 @@ create table if not exists zephyr.deliverables (
 );
 create index if not exists deliverables_artist_idx on zephyr.deliverables (artist_id, due_date);
 
+-- matching criteria (brief wizard, creator extras, brand industry, per-criterion scores)
+alter table zephyr.briefs add column if not exists criteria jsonb not null default '{}'::jsonb;
+alter table zephyr.artist_personas add column if not exists extras jsonb not null default '{}'::jsonb;
+alter table zephyr.profiles add column if not exists industry text not null default '';
+alter table zephyr.matches add column if not exists criteria_scores jsonb;
+
 alter table zephyr.profiles enable row level security;
 alter table zephyr.artist_personas enable row level security;
 alter table zephyr.briefs enable row level security;

@@ -16,6 +16,7 @@ import { DEMO_MODE } from '@/lib/demo';
 import { fmtCompact, settingsOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { RolePill, ZAvatar, ZSwitch, zb } from '@/components/zephyr/primitives';
+import { DEFAULT_OPTIONS } from '@/components/zephyr/form-bits';
 
 const tabCls =
   'relative h-11 rounded-none bg-transparent px-0 pb-3 pt-0 font-display text-[19px] font-normal text-z-t4 shadow-none transition-colors duration-150 hover:text-z-t2 data-[state=active]:bg-transparent data-[state=active]:text-z-text data-[state=active]:shadow-none after:absolute after:inset-x-0 after:bottom-[-1px] after:h-[2px] after:rounded-full after:bg-transparent data-[state=active]:after:bg-z-soft focus-visible:ring-2 focus-visible:ring-[var(--z-ring)] focus-visible:ring-offset-0';
@@ -52,17 +53,17 @@ function ProfileTab() {
   const router = useRouter();
   const qc = useQueryClient();
   const fileRef = useRef(null);
-  const [form, setForm] = useState({ name: '', email: '', company: '' });
+  const [form, setForm] = useState({ name: '', email: '', company: '', industry: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (profile) setForm({ name: profile.name || '', email: profile.email || '', company: profile.company || '' });
+    if (profile) setForm({ name: profile.name || '', email: profile.email || '', company: profile.company || '', industry: profile.industry || '' });
   }, [profile]);
 
   const dirty =
-    !!profile && (form.name !== (profile.name || '') || form.email !== (profile.email || '') || form.company !== (profile.company || ''));
+    !!profile && (form.name !== (profile.name || '') || form.email !== (profile.email || '') || form.company !== (profile.company || '') || form.industry !== (profile.industry || ''));
 
   const save = async (e) => {
     e.preventDefault();
@@ -73,7 +74,10 @@ function ProfileTab() {
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      const p = await put('/me', { name: form.name.trim(), email: form.email.trim(), company: form.company.trim() });
+      const p = await put('/me', {
+        name: form.name.trim(), email: form.email.trim(), company: form.company.trim(),
+        ...(profile?.role === 'brand' ? { industry: form.industry } : {}),
+      });
       setProfile(p);
       qc.invalidateQueries();
       toast.success('Profile saved');
@@ -177,6 +181,22 @@ function ProfileTab() {
             className="z-field h-[46px] text-[17px]"
           />
         </div>
+        {profile?.role === 'brand' && (
+          <div className="space-y-2">
+            <Label className={labelCls}>Industry</Label>
+            <Select value={form.industry} onValueChange={(v) => v && setForm({ ...form, industry: v })}>
+              <SelectTrigger data-testid="account-industry-select" className="z-field h-[46px] text-[17px] data-[placeholder]:text-z-t4">
+                <SelectValue placeholder="Pick your industry" />
+              </SelectTrigger>
+              <SelectContent className="border-z-border-strong bg-z-s3 text-z-text">
+                {DEFAULT_OPTIONS.industries.map((o) => (
+                  <SelectItem key={o} value={o}>{o}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="font-sans text-[12px] text-z-t4">Creators who don&apos;t promote your industry are left out of your matches.</p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-4 pt-1">
           <Button type="submit" disabled={saving || !dirty} data-testid="account-profile-save-button" className={cn(zb.outlineRect, 'h-[42px] text-[16px] font-normal')}>
             {saving ? 'Saving…' : 'Save changes'}
