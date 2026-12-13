@@ -17,7 +17,7 @@ const tab =
 
 const ROLES = [
   { key: 'brand', label: 'Brand / Agency', icon: Building2 },
-  { key: 'artist', label: 'Artist / Talent', icon: MicVocal },
+  { key: 'artist', label: 'Creator', icon: MicVocal },
 ];
 
 function LoginInner() {
@@ -157,7 +157,7 @@ function LoginInner() {
             </p>
           ) : (
             <p className="pt-1 text-center font-sans text-[12px] text-z-t4">
-              {role === 'artist' ? 'Next: a one-time step for your genre, audience and engagement.' : 'You’ll land on your dashboard right away.'}
+              {role === 'artist' ? 'Next: a one-time step for your category, audience and engagement.' : 'You’ll land on your dashboard right away.'}
             </p>
           )}
         </form>

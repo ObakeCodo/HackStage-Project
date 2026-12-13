@@ -7,8 +7,8 @@ const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'sw
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono', display: 'swap' });
 
 export const metadata = {
-  title: 'Zephyr — Brand × artist campaign matching',
-  description: 'Zephyr matches brands and agencies with the right artists for sponsored campaigns.',
+  title: 'Zephyr — Brand × creator campaign matching',
+  description: 'Zephyr matches brands and agencies with the right creators for sponsored campaigns.',
 };
 
 export const viewport = { themeColor: '#0a0b0c' };

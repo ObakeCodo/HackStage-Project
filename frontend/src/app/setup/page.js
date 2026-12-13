@@ -52,8 +52,8 @@ function SetupInner() {
   const submit = async (e) => {
     e.preventDefault();
     const errs = {};
-    if (!f.name.trim()) errs.name = 'Enter your artist name';
-    if (!f.genre) errs.genre = 'Pick your main genre';
+    if (!f.name.trim()) errs.name = 'Enter your creator name';
+    if (!f.genre) errs.genre = 'Pick your main category';
     if (f.audience === '') errs.audience = 'Enter your total audience size';
     const eng = Number(String(f.engagement).replace(',', '.'));
     if (f.engagement === '' || Number.isNaN(eng) || eng < 0 || eng > 100) errs.engagement = 'Enter a percentage between 0 and 100';
@@ -71,7 +71,7 @@ function SetupInner() {
       });
       setProfile(p);
       qc.invalidateQueries();
-      toast.success(editing ? 'Artist profile updated' : 'You’re all set');
+      toast.success(editing ? 'Creator profile updated' : 'You’re all set');
       router.replace(editing ? '/account/' : '/dashboard/');
     } catch (err) {
       setErrors({ form: errMsg(err, "Couldn't save your profile") });
@@ -84,21 +84,21 @@ function SetupInner() {
   return (
     <AuthShell width={480} testId="artist-setup-card">
       <AuthLogo />
-      <h1 className="mt-6 font-display text-[22px] font-medium text-z-text">{editing ? 'Edit artist profile' : 'Set up your artist profile'}</h1>
+      <h1 className="mt-6 font-display text-[22px] font-medium text-z-text">{editing ? 'Edit creator profile' : 'Set up your creator profile'}</h1>
       <p className="mt-1 font-sans text-[14px] text-z-t3">
         {editing ? 'Fit Scores use these details for every new brief.' : 'One quick step so brands can match with you. You can change it later.'}
       </p>
       <form onSubmit={submit} noValidate className="mt-6 space-y-4" data-testid="artist-setup-form">
         <div>
-          <FieldLabel htmlFor="su-name">Artist name</FieldLabel>
+          <FieldLabel htmlFor="su-name">Creator name</FieldLabel>
           <Input id="su-name" value={f.name} maxLength={80} onChange={(e) => setF({ ...f, name: e.target.value })} aria-invalid={!!errors.name} data-testid="artist-setup-name-input" className={authInput} />
           {errors.name && <p className="mt-1 font-sans text-[12px] text-z-err">{errors.name}</p>}
         </div>
         <div>
-          <FieldLabel>Genre</FieldLabel>
+          <FieldLabel>Category</FieldLabel>
           <Select value={f.genre} onValueChange={(v) => v && setF((prev) => ({ ...prev, genre: v }))}>
             <SelectTrigger aria-invalid={!!errors.genre} data-testid="artist-setup-genre-select" className={cn(authInput, 'data-[placeholder]:text-z-t4')}>
-              <SelectValue placeholder="Pick your main genre" />
+              <SelectValue placeholder="Pick your main category" />
             </SelectTrigger>
             <SelectContent className="border-z-border-strong bg-z-s3 text-z-text">
               {genres.map((g) => (

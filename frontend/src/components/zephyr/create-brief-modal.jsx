@@ -45,7 +45,7 @@ export const CreateBriefModal = ({ open, onOpenChange }) => {
       qc.invalidateQueries({ queryKey: ['matches'] });
       qc.invalidateQueries({ queryKey: ['analytics'] });
       onOpenChange(false);
-      toast.success('Brief created', { description: `Computing Fit Scores for ${res.match_count} artists…` });
+      toast.success('Brief created', { description: `Computing Fit Scores for ${res.match_count} creators…` });
       router.push(`/matches/?brief=${res.brief.id}`);
     },
     onError: (e) => setErrors({ form: errMsg(e, "Couldn't create the brief") }),
@@ -57,7 +57,7 @@ export const CreateBriefModal = ({ open, onOpenChange }) => {
     if (f.goal.trim().length < 3) errs.goal = 'Describe the campaign goal (at least 3 characters)';
     const budget = Number(f.budget);
     if (!f.budget || budget <= 0) errs.budget = 'Enter a budget above zero';
-    if (!f.genre) errs.genre = 'Pick a target genre';
+    if (!f.genre) errs.genre = 'Pick a target category';
     if (f.audience === '') errs.audience = 'Enter the minimum audience size';
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -91,7 +91,7 @@ export const CreateBriefModal = ({ open, onOpenChange }) => {
             </DialogPrimitive.Close>
           </div>
           <DialogPrimitive.Description className="sr-only">
-            Describe the campaign and Zephyr will score matching artists.
+            Describe the campaign and Zephyr will score matching creators.
           </DialogPrimitive.Description>
 
           <form onSubmit={submit} noValidate className="mt-5 space-y-[18px]" data-testid="create-brief-form">
@@ -134,10 +134,10 @@ export const CreateBriefModal = ({ open, onOpenChange }) => {
               {errors.budget && <p className="font-sans text-[12px] text-z-err">{errors.budget}</p>}
             </div>
             <div className="space-y-2">
-              <Label className={label}>Target genre</Label>
+              <Label className={label}>Target category</Label>
               <Select value={f.genre} onValueChange={(v) => setF({ ...f, genre: v })}>
                 <SelectTrigger aria-invalid={!!errors.genre} data-testid="create-brief-genre-select" className={cn(field, 'data-[placeholder]:text-z-t4')}>
-                  <SelectValue placeholder="Pick a genre" />
+                  <SelectValue placeholder="Pick a category" />
                 </SelectTrigger>
                 <SelectContent className="border-z-border-strong bg-z-s3 text-z-text">
                   {genres.map((g) => (

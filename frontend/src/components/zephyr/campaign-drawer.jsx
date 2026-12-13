@@ -170,7 +170,7 @@ export const CampaignDrawer = ({ campaignId, open, onOpenChange, onOpenScript })
                       testId="campaign-drawer-stat-stage"
                     />
                     <StatRow label="Budget" value={fmtMoney(c.budget, currency)} testId="campaign-drawer-stat-budget" />
-                    <StatRow label={isBrand ? 'Artist' : 'Brand'} value={artistLine} testId="campaign-drawer-stat-artist" />
+                    <StatRow label={isBrand ? 'Creator' : 'Brand'} value={artistLine} testId="campaign-drawer-stat-artist" />
                   </>
                 )}
               </div>
@@ -178,7 +178,7 @@ export const CampaignDrawer = ({ campaignId, open, onOpenChange, onOpenScript })
               {!editing && (
                 <>
                   <p data-testid="campaign-drawer-bio" className="pt-5 font-sans text-[15px] leading-6 text-z-t2">
-                    {c.goal || c.name} — {c.target_genre || 'Any genre'} audience, {fmtCompact(c.target_audience_size)}+ reach.
+                    {c.goal || c.name} — {c.target_genre || 'Any category'} audience, {fmtCompact(c.target_audience_size)}+ reach.
                   </p>
                   <section className="mt-6 rounded-[10px] border border-z-border bg-z-s2 p-4" data-testid="campaign-drawer-script-section">
                     <div className="flex items-center justify-between gap-2">
@@ -199,7 +199,7 @@ export const CampaignDrawer = ({ campaignId, open, onOpenChange, onOpenScript })
                         </Button>
                       ) : (
                         <p className="mt-2 font-sans text-[13px] leading-5 text-z-t3">
-                          Scripts unlock once an artist accepts your offer.{' '}
+                          Scripts unlock once a creator accepts your offer.{' '}
                           <button
                             type="button"
                             className={cn(zb.quiet, 'text-[13px]')}
