@@ -15,7 +15,7 @@ import { CreatorInsightCards, useCreatorInsights } from '@/components/zephyr/cre
 import { EmptyState } from '@/components/zephyr/empty-state';
 import { MatchRows } from '@/components/zephyr/match-rows';
 import { InlineError, SkeletonRows, StatTile, StatusPill, ZLabel, zb } from '@/components/zephyr/primitives';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ModalShell } from '@/components/zephyr/modal-shell';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function DashboardPage() {
@@ -211,13 +211,15 @@ function CampaignsDialog({ open, onOpenChange, d, currency }) {
   const past = d?.pastCampaigns || [];
   const os = d?.offer_stats || { total: 0, accepted: 0, declined: 0, pending: 0, acceptance_rate: 0 };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[720px] border-z-border-strong bg-z-s1 text-z-text" data-testid="creator-campaigns-dialog">
-        <DialogHeader>
-          <DialogTitle className="font-display text-[24px] font-normal">Campaigns</DialogTitle>
-          <DialogDescription className="font-sans text-[14px] text-z-t3">Your active and past campaigns, offers, and how often you accept them.</DialogDescription>
-        </DialogHeader>
-        <Tabs defaultValue="active" className="mt-2">
+    <ModalShell
+      open={open}
+      onOpenChange={onOpenChange}
+      testId="creator-campaigns-dialog"
+      title="Campaigns"
+      subtitle="Your active and past campaigns, offers, and how often you accept them."
+      maxWidth="max-w-[720px]"
+    >
+      <Tabs defaultValue="active" className="mt-2">
           <TabsList className="h-auto w-full justify-start gap-6 rounded-none border-b border-z-divider bg-transparent p-0">
             <TabsTrigger value="active" data-testid="creator-campaigns-tab-active" className="rounded-none bg-transparent px-0 pb-2 font-sans text-[15px] data-[state=active]:text-z-text data-[state=active]:shadow-none">Active</TabsTrigger>
             <TabsTrigger value="past" data-testid="creator-campaigns-tab-past" className="rounded-none bg-transparent px-0 pb-2 font-sans text-[15px] data-[state=active]:text-z-text data-[state=active]:shadow-none">Past</TabsTrigger>
@@ -260,8 +262,7 @@ function CampaignsDialog({ open, onOpenChange, d, currency }) {
             </div>
           </TabsContent>
         </Tabs>
-      </DialogContent>
-    </Dialog>
+    </ModalShell>
   );
 }
 
