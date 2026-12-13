@@ -74,8 +74,8 @@ function MatchesInner() {
         <Input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={isBrand ? 'Search artists' : 'Search brands or campaigns'}
-          aria-label={isBrand ? 'Search artists' : 'Search brands or campaigns'}
+          placeholder={isBrand ? 'Search creators' : 'Search brands or campaigns'}
+          aria-label={isBrand ? 'Search creators' : 'Search brands or campaigns'}
           data-testid="matches-search-input"
           className="h-9 min-w-0 flex-1 basis-[calc(100%-48px)] rounded-none border-0 bg-transparent px-0 font-sans text-[15px] md:h-full md:basis-auto text-z-text shadow-none placeholder:text-z-t4 focus-visible:ring-0 md:text-[15px]"
         />
@@ -91,17 +91,17 @@ function MatchesInner() {
               data-testid="matches-filter-all-genres"
               className={cn(chip, genre ? 'border-[#4f7a5b] bg-z-green-tint text-z-text' : 'border-transparent bg-white/[0.07] text-z-t2 hover:bg-white/[0.1]')}
             >
-              {genre || 'All genres'} <ChevronDown className="size-3.5 opacity-70" />
+              {genre || 'All categories'} <ChevronDown className="size-3.5 opacity-70" />
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" sideOffset={10} data-testid="matches-genre-popover" className="w-[220px] rounded-[10px] border-z-border-strong bg-z-s3 p-0 text-z-text shadow-none">
             <Command className="bg-transparent text-z-text">
-              <CommandInput placeholder="Find a genre" data-testid="matches-genre-search-input" className="font-sans text-[14px]" />
+              <CommandInput placeholder="Find a category" data-testid="matches-genre-search-input" className="font-sans text-[14px]" />
               <CommandList>
-                <CommandEmpty className="py-4 text-center font-sans text-[13px] text-z-t3">No genre found</CommandEmpty>
+                <CommandEmpty className="py-4 text-center font-sans text-[13px] text-z-t3">No category found</CommandEmpty>
                 <CommandGroup>
                   <CommandItem
-                    value="All genres"
+                    value="All categories"
                     data-testid="matches-genre-option-all"
                     onSelect={() => {
                       setGenre('');
@@ -109,7 +109,7 @@ function MatchesInner() {
                     }}
                     className="font-sans text-[14px]"
                   >
-                    <Check className={cn('size-4', genre ? 'opacity-0' : 'opacity-100')} /> All genres
+                    <Check className={cn('size-4', genre ? 'opacity-0' : 'opacity-100')} /> All categories
                   </CommandItem>
                   {genres.map((g) => (
                     <CommandItem
@@ -172,7 +172,7 @@ function MatchesInner() {
             compact
             testId="matches-filter-empty"
             title="No matches for these filters"
-            body="Try another genre or clear the search."
+            body="Try another category or clear the search."
             cta="Clear filters"
             ctaTestId="matches-clear-filters-button"
             onCta={() => {
@@ -195,7 +195,7 @@ function MatchesInner() {
             testId="matches-empty-state"
             title="No matches yet"
             body="Brands appear here when your profile fits one of their briefs."
-            cta="Edit artist profile"
+            cta="Edit creator profile"
             ctaTestId="matches-edit-profile-button"
             onCta={() => router.push('/setup/?edit=1')}
           />

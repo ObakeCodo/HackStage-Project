@@ -102,7 +102,7 @@ function BrandDashboard({ q }) {
         </div>
         <div className="grid gap-4">
           <StatTile testId="stat-campaigns" label="Campaigns" value={fmtInt(s.campaigns)} size="lg" loading={loading} className="h-[127px]" />
-          <StatTile testId="stat-artists" label="Artists" value={fmtInt(s.artists)} size="lg" loading={loading} className="h-[127px]" />
+          <StatTile testId="stat-artists" label="Creators" value={fmtInt(s.artists)} size="lg" loading={loading} className="h-[127px]" />
         </div>
       </div>
       <RecentCard

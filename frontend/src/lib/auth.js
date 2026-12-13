@@ -170,7 +170,7 @@ const BASE_PROFILES = {
     role: 'artist', avatar_url: null,
     settings: { email_notifications: true, compact_table: false, currency: 'EUR' },
     setup_complete: true, profile_views: 482, needs_setup: false,
-    persona: { genre: 'Indie', audience_size: 250000, engagement_rate: 6.4, bio: 'Indie singer-songwriter.', location: 'Lisbon, PT' },
+    persona: { genre: 'Music', audience_size: 250000, engagement_rate: 6.4, bio: 'Indie singer-songwriter.', location: 'Lisbon, PT' },
   },
 };
 

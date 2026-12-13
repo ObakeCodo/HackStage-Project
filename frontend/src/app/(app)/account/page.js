@@ -183,7 +183,7 @@ function ProfileTab() {
           </Button>
           {profile?.role === 'artist' && (
             <button type="button" onClick={() => router.push('/setup/?edit=1')} data-testid="account-edit-artist-profile-link" className={cn(zb.quiet, 'text-[14px]')}>
-              Edit artist profile
+              Edit creator profile
               {profile?.persona ? ` (${profile.persona.genre} · ${fmtCompact(profile.persona.audience_size)})` : ''}
             </button>
           )}
@@ -261,7 +261,7 @@ function GeneralTab() {
         </Select>
       </div>
       <p className="mt-3 max-w-[404px] font-sans text-[13px] text-z-t4">
-        Notifications email you when an artist accepts or declines an offer. Compact view tightens list rows.
+        Notifications email you when a creator accepts or declines an offer. Compact view tightens list rows.
       </p>
       <Button
         type="submit"
@@ -282,7 +282,7 @@ function RoleSwitcher() {
   return (
     <div className="z-glow mb-6 flex max-w-[884px] items-center justify-between gap-4 rounded-xl border border-[#33463a] bg-z-s1 p-5">
       <div>
-        <p className="font-display text-[16px] text-z-text">Viewing as {isBrand ? 'Brand / Agency' : 'Artist / Creator'}</p>
+        <p className="font-display text-[16px] text-z-text">Viewing as {isBrand ? 'Brand / Agency' : 'Creator'}</p>
         <p className="mt-0.5 font-sans text-[13px] text-z-t4">Demo mode: switch accounts instantly, no sign-out required.</p>
       </div>
       <Button type="button" onClick={() => switchRole()} data-testid="account-switch-role-button" className={cn(zb.outlineRect, 'h-10 shrink-0 text-[14px] font-normal')}>

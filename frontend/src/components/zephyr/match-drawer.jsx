@@ -131,7 +131,7 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
             <div className="border-t border-z-divider">
               {isBrand ? (
                 <>
-                  <StatRow label="Genre" value={d.artist?.genre || '—'} testId="match-drawer-stat-genre" />
+                  <StatRow label="Category" value={d.artist?.genre || '—'} testId="match-drawer-stat-genre" />
                   <StatRow label="Audience size" value={fmtCompact(d.artist?.audience_size)} testId="match-drawer-stat-audience" />
                   <StatRow label="Past campaigns" value={d.artist?.past_campaigns_count ?? 0} testId="match-drawer-stat-past-campaigns" />
                 </>
@@ -196,7 +196,7 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
                     ) : (
                       <p className="mt-3 flex items-center gap-1.5 font-sans text-[13px] text-z-t3" data-testid="match-drawer-email-status">
                         <Mail className="size-3.5" aria-hidden="true" />
-                        Email sent to {pc.email_to || 'the artist'} · {timeAgo(pc.email_sent_at)}
+                        Email sent to {pc.email_to || 'the creator'} · {timeAgo(pc.email_sent_at)}
                       </p>
                     )}
                     {pc.sandboxed && (
