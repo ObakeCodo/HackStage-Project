@@ -936,6 +936,65 @@ SAMPLE_POSTS = [
 ]
 
 
+# Value of one accepted deal: the brief's budget per creator, else its budget split across the creators wanted.
+_DEAL_VALUE_SQL = ("coalesce(nullif(b.criteria->>'budget_per_creator','')::numeric, "
+                   "b.budget / greatest(1, coalesce(nullif(b.criteria->>'creators_wanted','')::int, 1)))")
+
+
+def _month_starts(n: int = 6) -> list[date]:
+    today = datetime.now(timezone.utc).date().replace(day=1)
+    out = []
+    y, m = today.year, today.month
+    for _ in range(n):
+        out.append(date(y, m, 1))
+        y, m = (y, m - 1) if m > 1 else (y - 1, 12)
+    return list(reversed(out))
+
+
+async def _brand_money(brand_id) -> dict:
+    """Budget, leaderboard and sales cards from real data. Spend = committed value of accepted offers.
+    Revenue is not tracked yet (needs conversion links), so it is null rather than invented."""
+    months = _month_starts(6)
+    since = months[0]
+    q_start = date(months[-1].year, ((months[-1].month - 1) // 3) * 3 + 1, 1)
+    budgets, deals, board = await asyncio.gather(
+        db.fetch("select date_trunc('month', created_at)::date as m, sum(budget) as v from zephyr.campaigns "
+                 "where brand_id=$1 and created_at >= $2 group by 1", brand_id, since),
+        db.fetch(f"select m.artist_id, p.name, b.goal, {_DEAL_VALUE_SQL} as value, "
+                 "coalesce(pc.responded_at, pc.created_at)::date as d from zephyr.partnership_codes pc "
+                 "join zephyr.matches m on m.id=pc.match_id join zephyr.briefs b on b.id=m.brief_id "
+                 "join zephyr.profiles p on p.id=m.artist_id where b.brand_id=$1 and pc.status='accepted'", brand_id),
+        db.fetch("select m.artist_id as id, p.name, count(pc.id) filter (where pc.status='accepted') as deals, "
+                 "count(pc.id) as offers, round(avg(m.fit_score) filter (where m.score_state='ready')) as avg_fit "
+                 "from zephyr.matches m join zephyr.briefs b on b.id=m.brief_id join zephyr.profiles p on p.id=m.artist_id "
+                 "left join zephyr.partnership_codes pc on pc.match_id=m.id where b.brand_id=$1 "
+                 "group by m.artist_id, p.name having count(m.id) filter (where m.score_state='ready') > 0 "
+                 "order by deals desc, avg_fit desc nulls last limit 8", brand_id))
+    bud = {r["m"]: float(r["v"] or 0) for r in budgets}
+    spent = {}
+    for r in deals:
+        k = r["d"].replace(day=1)
+        spent[k] = spent.get(k, 0.0) + float(r["value"] or 0)
+    monthly = [{"month": m.strftime("%b"), "budget": round(bud.get(m, 0.0), 2), "spent": round(spent.get(m, 0.0), 2)}
+               for m in months]
+    quarter = [r for r in deals if r["d"] >= q_start]
+    per_campaign = {}
+    for r in quarter:
+        per_campaign[r["goal"]] = per_campaign.get(r["goal"], 0.0) + float(r["value"] or 0)
+    leaderboard = [{"id": str(r["id"]), "name": r["name"], "deals": r["deals"], "offers": r["offers"],
+                    "avg_fit": int(r["avg_fit"]) if r["avg_fit"] is not None else None, "revenue": None}
+                   for r in board]
+    return {
+        "budget": {"monthly": monthly},
+        "leaderboard": leaderboard,
+        "sales": {"revenueTracked": False, "totalRevenue": None,
+                  "operationCosts": round(sum(float(r["value"] or 0) for r in quarter), 2),
+                  "committedPerCampaign": [{"name": k, "value": round(v, 2)} for k, v in per_campaign.items()],
+                  "revenuePerCampaign": [], "newCxPerCreator": [],
+                  "totalCreatorsUsed": len({r["artist_id"] for r in quarter})},
+    }
+
+
 @api.get("/dashboard")
 async def dashboard(p: dict = AnyUser):
     me_id = U(p["id"])
@@ -950,7 +1009,8 @@ async def dashboard(p: dict = AnyUser):
             "(select count(*) from zephyr.artist_personas ap join zephyr.profiles pr on pr.id=ap.artist_id "
             "        where pr.setup_complete) as artists", me_id), _recent_rows(me_id, 5))
         st = dict(stats)
-        return {"role": "brand", "has_data": st.pop("briefs") > 0, "stats": st, "recent": recent}
+        money = await _brand_money(me_id)
+        return {"role": "brand", "has_data": st.pop("briefs") > 0, "stats": st, "recent": recent, **money}
     stats, incoming = await asyncio.gather(db.fetchrow(
         "select (select profile_views from zephyr.profiles where id=$1) as profile_views, "
         "(select count(*) from zephyr.partnership_codes pc join zephyr.matches m on m.id=pc.match_id "

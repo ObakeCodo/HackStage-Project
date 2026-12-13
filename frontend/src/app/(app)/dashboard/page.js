@@ -66,8 +66,17 @@ function BrandDashboard({ q }) {
           loading={loading}
           className="min-h-[176px] sm:col-span-2 lg:col-span-2"
         >
-          <p className="font-sans text-[34px] font-bold tabular-nums text-white">{roi.toFixed(1)}x ROI</p>
-          <p className="mt-1 font-sans text-[13px] text-z-t4">{fmtMoney(d?.sales?.totalRevenue, currency)} revenue this quarter</p>
+          {d?.sales && d.sales.totalRevenue == null ? (
+            <>
+              <p className="font-sans text-[34px] font-bold tabular-nums text-white">{fmtMoney(d.sales.operationCosts, currency)}</p>
+              <p className="mt-1 font-sans text-[13px] text-z-t4">committed this quarter · revenue tracking comes with conversion links</p>
+            </>
+          ) : (
+            <>
+              <p className="font-sans text-[34px] font-bold tabular-nums text-white">{roi.toFixed(1)}x ROI</p>
+              <p className="mt-1 font-sans text-[13px] text-z-t4">{fmtMoney(d?.sales?.totalRevenue, currency)} revenue this quarter</p>
+            </>
+          )}
         </DashCard>
 
         <DashCard
@@ -113,7 +122,11 @@ function BrandDashboard({ q }) {
                 <ZAvatar name={topCreator.name} size={28} />
                 <span className="truncate font-sans text-[15px] font-semibold text-white">{topCreator.name}</span>
               </div>
-              <p className="mt-1 font-sans text-[13px] tabular-nums text-z-t3">{fmtMoney(topCreator.revenue, currency)} this quarter</p>
+              <p className="mt-1 font-sans text-[13px] tabular-nums text-z-t3">
+                {topCreator.revenue == null
+                  ? `${topCreator.deals} ${topCreator.deals === 1 ? 'deal' : 'deals'} · avg fit ${topCreator.avg_fit ?? '—'}`
+                  : `${fmtMoney(topCreator.revenue, currency)} this quarter`}
+              </p>
             </>
           )}
         </DashCard>

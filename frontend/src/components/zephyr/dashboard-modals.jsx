@@ -179,13 +179,15 @@ export function LeaderboardModal({ open, onOpenChange }) {
   const { currency } = settingsOf(profile);
   const q = useQuery({ queryKey: ['dashboard'], queryFn: () => get('/dashboard'), enabled: open });
   const visible = q.data?.leaderboard || [];
+  // Real backend: no revenue tracked yet, so rank by accepted deals and average Fit Score.
+  const byDeals = visible.length > 0 && visible[0].revenue == null;
   return (
     <ModalShell
       open={open}
       onOpenChange={onOpenChange}
       testId="leaderboard-modal"
       title="Creators leaderboard"
-      subtitle="Ranked by revenue generated this quarter."
+      subtitle={byDeals ? 'Ranked by accepted deals, then average Fit Score.' : 'Ranked by revenue generated this quarter.'}
       maxWidth="max-w-[560px]"
     >
       {q.isLoading ? (
@@ -195,9 +197,9 @@ export function LeaderboardModal({ open, onOpenChange }) {
           <div className="grid grid-cols-[28px_minmax(0,1fr)_92px_80px_72px] items-center gap-2 px-1 pb-2 font-sans text-[11px] uppercase tracking-[0.06em] text-z-t4">
             <span>#</span>
             <span>Creator</span>
-            <span className="text-right">Revenue</span>
-            <span className="text-right">Retention</span>
-            <span className="text-right">Churn</span>
+            <span className="text-right">{byDeals ? 'Deals' : 'Revenue'}</span>
+            <span className="text-right">{byDeals ? 'Offers' : 'Retention'}</span>
+            <span className="text-right">{byDeals ? 'Avg fit' : 'Churn'}</span>
           </div>
           {visible.map((c, i) => (
             <div
@@ -210,9 +212,9 @@ export function LeaderboardModal({ open, onOpenChange }) {
                 <ZAvatar name={c.name} size={26} />
                 <span className="truncate font-sans text-[14px] text-z-text">{c.name}</span>
               </span>
-              <span className="text-right font-sans text-[13.5px] tabular-nums text-z-text">{fmtMoney(c.revenue, currency)}</span>
-              <span className="text-right font-sans text-[13.5px] tabular-nums text-z-t2">{c.retention}%</span>
-              <span className="text-right font-sans text-[13.5px] tabular-nums text-z-t2">{c.churn}%</span>
+              <span className="text-right font-sans text-[13.5px] tabular-nums text-z-text">{byDeals ? c.deals : fmtMoney(c.revenue, currency)}</span>
+              <span className="text-right font-sans text-[13.5px] tabular-nums text-z-t2">{byDeals ? c.offers : `${c.retention}%`}</span>
+              <span className="text-right font-sans text-[13.5px] tabular-nums text-z-t2">{byDeals ? c.avg_fit ?? '—' : `${c.churn}%`}</span>
             </div>
           ))}
         </div>
@@ -228,6 +230,7 @@ export function SalesModal({ open, onOpenChange }) {
   const { currency, quarterly_goal } = settingsOf(profile);
   const q = useQuery({ queryKey: ['dashboard'], queryFn: () => get('/dashboard'), enabled: open });
   const sales = q.data?.sales;
+  const untracked = !!sales && sales.totalRevenue == null;
   const totalRevenue = sales?.totalRevenue ?? 0;
   const roi = sales?.operationCosts ? totalRevenue / sales.operationCosts : 0;
   const progress = quarterly_goal ? Math.min(100, Math.round((totalRevenue / quarterly_goal) * 100)) : 0;
@@ -241,28 +244,32 @@ export function SalesModal({ open, onOpenChange }) {
           <div className="grid grid-cols-2 gap-4">
             <div className="rounded-[8px] border border-z-border bg-z-s2 px-4 py-3" data-testid="sales-roi">
               <ZLabel>ROI</ZLabel>
-              <p className="mt-1 font-sans text-[30px] font-bold tabular-nums text-white">{roi.toFixed(1)}x</p>
+              <p className="mt-1 font-sans text-[30px] font-bold tabular-nums text-white">{untracked ? '—' : `${roi.toFixed(1)}x`}</p>
+              {untracked && <p className="mt-1 font-sans text-[12px] text-z-t4">Needs revenue tracking (conversion links)</p>}
             </div>
             <div className="rounded-[8px] border border-z-border bg-z-s2 px-4 py-3" data-testid="sales-operation-costs">
-              <ZLabel>Operation costs</ZLabel>
+              <ZLabel>{untracked ? 'Committed spend' : 'Operation costs'}</ZLabel>
               <p className="mt-1 font-sans text-[24px] font-bold tabular-nums text-white">{fmtMoney(sales?.operationCosts, currency)}</p>
             </div>
           </div>
 
           <div className="mt-5">
-            <ZLabel className="mb-2">Revenue per campaign</ZLabel>
+            <ZLabel className="mb-2">{untracked ? 'Committed spend per campaign' : 'Revenue per campaign'}</ZLabel>
             <div className="space-y-2">
-              {(sales?.revenuePerCampaign || []).map((c) => (
+              {(untracked ? sales?.committedPerCampaign || [] : sales?.revenuePerCampaign || []).map((c) => (
                 <div key={c.name} className="flex items-center justify-between font-sans text-[14px]">
                   <span className="text-z-t2">{c.name}</span>
-                  <span className="tabular-nums text-z-text">{fmtMoney(c.revenue, currency)}</span>
+                  <span className="tabular-nums text-z-text">{fmtMoney(untracked ? c.value : c.revenue, currency)}</span>
                 </div>
               ))}
+              {untracked && !(sales?.committedPerCampaign || []).length && (
+                <p className="font-sans text-[13px] text-z-t4">No accepted offers this quarter yet.</p>
+              )}
             </div>
           </div>
 
           <div className="mt-5">
-            <ZLabel className="mb-2">New customers per creator</ZLabel>
+            {!untracked && <ZLabel className="mb-2">New customers per creator</ZLabel>}
             <div className="space-y-2">
               {(sales?.newCxPerCreator || []).map((c) => (
                 <div key={c.name} className="flex items-center justify-between font-sans text-[14px]">
@@ -274,6 +281,7 @@ export function SalesModal({ open, onOpenChange }) {
             <p className="mt-2 font-sans text-[13px] text-z-t4">{sales?.totalCreatorsUsed} creators used this quarter.</p>
           </div>
 
+          {!untracked && (
           <div className="mt-5">
             <div className="mb-1.5 flex items-center justify-between">
               <ZLabel>Quarter progress</ZLabel>
@@ -296,6 +304,7 @@ export function SalesModal({ open, onOpenChange }) {
               {fmtMoney(totalRevenue, currency)} of {fmtMoney(quarterly_goal, currency)} goal ({progress}%)
             </p>
           </div>
+          )}
         </>
       )}
     </ModalShell>
