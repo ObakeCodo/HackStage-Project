@@ -111,7 +111,7 @@ export const UgcPanel = ({ matchId, open, onOpenChange, readOnly, autoGenerate }
                 <Skeleton className="h-4 w-3/4 bg-white/[0.05]" />
               </div>
             ))}
-            {generating && <p className="font-sans text-[13px] text-z-t4">Writing a four-part script for this artist…</p>}
+            {generating && <p className="font-sans text-[13px] text-z-t4">Writing a four-part script for this creator…</p>}
           </div>
         ) : script ? (
           <div className="space-y-7">
@@ -131,7 +131,7 @@ export const UgcPanel = ({ matchId, open, onOpenChange, readOnly, autoGenerate }
           <div className="pt-6" data-testid="ugc-panel-empty">
             <p className="font-sans text-[15px] text-z-t2">No script yet.</p>
             <p className="mt-1 font-sans text-[13px] text-z-t4">
-              {readOnly ? 'The brand will share a script once it is ready.' : 'Generate a hook, two scenes and a call to action tailored to this artist.'}
+              {readOnly ? 'The brand will share a script once it is ready.' : 'Generate a hook, two scenes and a call to action tailored to this creator.'}
             </p>
           </div>
         )}

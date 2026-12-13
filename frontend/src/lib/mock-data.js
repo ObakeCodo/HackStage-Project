@@ -4,7 +4,9 @@
  *  on localhost with zero backend/Supabase setup. Swap back to the real `api.js` once real
  *  credentials are wired up. */
 
-const GENRES = ['Pop', 'Indie', 'Electronic', 'Hip-hop', 'Rock', 'Acoustic', 'R&B', 'Latin', 'Jazz', 'Country', 'Folk', 'Metal'];
+import { DEFAULT_OPTIONS } from '@/components/zephyr/form-bits';
+
+const GENRES = ['Music', 'Entertainment', 'Comedy', 'Lifestyle', 'Fashion & Beauty', 'Food & Drink', 'Gaming', 'Tech', 'Fitness & Wellness', 'Travel', 'Education', 'Sports', 'Art & Design', 'Other'];
 
 const now = () => new Date().toISOString();
 
@@ -14,39 +16,39 @@ function seedBrand() {
       {
         id: 'm1', brief_id: 'b1', artist_id: 'a1', fit_score: 92, status: 'matched',
         reason: 'Strong genre and audience overlap', score_state: 'ready', updated_at: now(),
-        name: 'Mara Vale', avatar_url: null, genre: 'Indie', available: true,
+        name: 'Mara Vale', avatar_url: null, genre: 'Music', available: true,
         brief_goal: 'Launch new sneaker line', brief_created_at: now(), offer_status: 'accepted',
       },
       {
         id: 'm2', brief_id: 'b1', artist_id: 'a2', fit_score: 78, status: 'reviewing',
         reason: 'Good reach, lighter engagement', score_state: 'ready', updated_at: now(),
-        name: 'Noah Cruz', avatar_url: null, genre: 'Pop', available: true,
+        name: 'Noah Cruz', avatar_url: null, genre: 'Music', available: true,
         brief_goal: 'Launch new sneaker line', brief_created_at: now(), offer_status: 'pending',
       },
       {
         id: 'm3', brief_id: 'b2', artist_id: 'a3', fit_score: null, status: 'pending',
         reason: '', score_state: 'computing', updated_at: now(),
-        name: 'Juno Reyes', avatar_url: null, genre: 'Electronic', available: false,
+        name: 'Juno Reyes', avatar_url: null, genre: 'Music', available: false,
         brief_goal: 'Festival activation', brief_created_at: now(), offer_status: null,
       },
     ],
     campaigns: [
       {
         id: 'c1', name: 'Sneaker Launch', budget: 15000, stage: 'in_progress', brief_id: 'b1',
-        goal: 'Launch new sneaker line', target_genre: 'Indie', target_audience_size: 250000, created_at: now(),
+        goal: 'Launch new sneaker line', target_genre: 'Music', target_audience_size: 250000, created_at: now(),
         fit_score: 92, computing: false, avatars: [{ name: 'Mara Vale', avatar_url: null }],
         artist_count: 2, offers: 1, accepted_artist: { id: 'a1', name: 'Mara Vale', avatar_url: null, match_id: 'm1' },
         script_status: 'draft', revenue: 18400, spent: 4200,
       },
       {
         id: 'c2', name: 'Festival Activation', budget: 8000, stage: 'prospecting', brief_id: 'b2',
-        goal: 'Festival activation', target_genre: 'Electronic', target_audience_size: 120000, created_at: now(),
+        goal: 'Festival activation', target_genre: 'Music', target_audience_size: 120000, created_at: now(),
         fit_score: null, computing: true, avatars: [], artist_count: 1, offers: 0, accepted_artist: null, script_status: null,
         revenue: 6100, spent: 2240,
       },
       {
         id: 'c3', name: 'Summer Pop-up', budget: 12000, stage: 'completed', brief_id: 'b3',
-        goal: 'Summer retail pop-up', target_genre: 'Pop', target_audience_size: 180000, created_at: '2025-09-02T10:00:00.000Z',
+        goal: 'Summer retail pop-up', target_genre: 'Music', target_audience_size: 180000, created_at: '2025-09-02T10:00:00.000Z',
         fit_score: 85, computing: false, avatars: [{ name: 'Juno Reyes', avatar_url: null }],
         artist_count: 1, offers: 1, accepted_artist: { id: 'a3', name: 'Juno Reyes', avatar_url: null, match_id: 'm3' },
         script_status: 'approved', revenue: 12000, spent: 3360,
@@ -97,14 +99,14 @@ function seedArtist() {
       {
         id: 'm1', brief_id: 'b1', artist_id: 'mock-artist-1', fit_score: 92, status: 'matched',
         reason: '', score_state: 'ready', updated_at: now(),
-        name: 'Brandco', avatar_url: null, genre: 'Indie', brief_goal: 'Launch new sneaker line',
+        name: 'Brandco', avatar_url: null, genre: 'Music', brief_goal: 'Launch new sneaker line',
         offer_status: 'accepted', available: false,
       },
     ],
     campaigns: [
       {
         id: 'c1', name: 'Sneaker Launch', budget: 15000, stage: 'in_progress', brief_id: 'b1',
-        goal: 'Launch new sneaker line', target_genre: 'Indie', target_audience_size: 250000, created_at: now(),
+        goal: 'Launch new sneaker line', target_genre: 'Music', target_audience_size: 250000, created_at: now(),
         fit_score: 92, computing: false, brand_name: 'Brandco',
         avatars: [{ name: 'Brandco', avatar_url: null }, { name: 'Mara Vale', avatar_url: null }],
         artist_count: 1, my_match_id: 'm1', my_offer_status: 'accepted', script_status: 'approved',
@@ -165,7 +167,7 @@ function matchDetail(id, role) {
       match: { id: m.id, brief_id: m.brief_id, artist_id: m.artist_id, fit_score: m.fit_score, status: m.status, reason: m.reason, score_state: m.score_state, script_approved: m.offer_status === 'accepted' },
       brief: { id: m.brief_id, goal: m.brief_goal, budget: 15000, target_genre: m.genre, target_audience_size: 250000 },
       has_script: m.offer_status === 'accepted',
-      artist: { id: m.artist_id, name: m.name, avatar_url: m.avatar_url, genre: m.genre, audience_size: 250000, engagement_rate: 6.1, bio: 'Independent artist focused on authentic brand fits.', location: 'Lisbon, PT', past_campaigns: [], past_campaigns_count: 0 },
+      artist: { id: m.artist_id, name: m.name, avatar_url: m.avatar_url, genre: m.genre, audience_size: 250000, engagement_rate: 6.1, bio: 'Independent creator focused on authentic brand fits.', location: 'Lisbon, PT', past_campaigns: [], past_campaigns_count: 0 },
       partnership,
     };
   }
@@ -194,7 +196,7 @@ export async function mockRoute(method, url, { params, body } = {}) {
 
   await new Promise((r) => setTimeout(r, 90)); // feels like a real request
 
-  if (method === 'GET' && path === 'config') return { supabase_url: '', supabase_anon_key: '', genres: GENRES };
+  if (method === 'GET' && path === 'config') return { supabase_url: '', supabase_anon_key: '', genres: GENRES, options: DEFAULT_OPTIONS };
   if (method === 'GET' && path === 'genres') return GENRES;
 
   if (method === 'GET' && path === 'dashboard') {
@@ -327,18 +329,20 @@ export async function mockRoute(method, url, { params, body } = {}) {
   }
 
   if (method === 'POST' && path === 'briefs') {
+    const TIER_MIN = { nano: 0, micro: 10000, mid: 100000, macro: 500000, mega: 1000000 };
+    const size = body.target_audience_size ?? Math.min(...(body.criteria?.size_tiers || ['nano']).map((t) => TIER_MIN[t] ?? 0));
     const n = s.campaigns.length + 1;
     const id = `b${n}`;
     const camp = {
       id: `c${n}`, name: body.goal, budget: body.budget, stage: 'prospecting', brief_id: id, goal: body.goal,
-      target_genre: body.target_genre, target_audience_size: body.target_audience_size, created_at: now(),
+      target_genre: body.target_genre, target_audience_size: size, created_at: now(),
       fit_score: null, computing: true, avatars: [], artist_count: 0, offers: 0, accepted_artist: null, script_status: null,
     };
     store.brand.campaigns.unshift(camp);
-    return { brief: { id, goal: body.goal, budget: body.budget, target_genre: body.target_genre, target_audience_size: body.target_audience_size, created_at: now() }, campaign_id: camp.id, match_count: 0 };
+    return { brief: { id, goal: body.goal, budget: body.budget, target_genre: body.target_genre, target_audience_size: size, criteria: body.criteria || {}, created_at: now() }, campaign_id: camp.id, match_count: 0, considered: 0, filtered_out: {} };
   }
 
-  if (method === 'PUT' && path === 'me') return { __patch: { name: body.name, email: body.email, company: body.company } };
+  if (method === 'PUT' && path === 'me') return { __patch: { name: body.name, email: body.email, company: body.company, ...(body.industry !== undefined ? { industry: body.industry } : {}) } };
   if (method === 'PUT' && path === 'me/settings') return { __patch: { settings: body } };
   if (method === 'POST' && path === 'me/avatar') return { __patch: {} };
   if (method === 'PUT' && path === 'artist/setup') return { __patch: { needs_setup: false, name: body.name, persona: body } };

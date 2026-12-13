@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -10,11 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { api, put, errMsg } from '@/lib/api';
+import { api, get, put, errMsg } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { DEMO_MODE } from '@/lib/demo';
 import { fmtCompact, settingsOf } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { RolePill, ZAvatar, ZSwitch, zb } from '@/components/zephyr/primitives';
+import { DEFAULT_OPTIONS } from '@/components/zephyr/form-bits';
 
 const tabCls =
   'relative h-11 rounded-none bg-transparent px-0 pb-3 pt-0 font-display text-[19px] font-normal text-z-t4 shadow-none transition-colors duration-150 hover:text-z-t2 data-[state=active]:bg-transparent data-[state=active]:text-z-text data-[state=active]:shadow-none after:absolute after:inset-x-0 after:bottom-[-1px] after:h-[2px] after:rounded-full after:bg-transparent data-[state=active]:after:bg-z-soft focus-visible:ring-2 focus-visible:ring-[var(--z-ring)] focus-visible:ring-offset-0';
@@ -34,7 +36,9 @@ export default function AccountPage() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="profile" className="mt-10">
+          {DEMO_MODE && <RoleSwitcher />}
           <ProfileTab />
+          <SocialAccountsSection />
         </TabsContent>
         <TabsContent value="general" className="mt-10">
           <GeneralTab />
@@ -49,17 +53,17 @@ function ProfileTab() {
   const router = useRouter();
   const qc = useQueryClient();
   const fileRef = useRef(null);
-  const [form, setForm] = useState({ name: '', email: '', company: '' });
+  const [form, setForm] = useState({ name: '', email: '', company: '', industry: '' });
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
-    if (profile) setForm({ name: profile.name || '', email: profile.email || '', company: profile.company || '' });
+    if (profile) setForm({ name: profile.name || '', email: profile.email || '', company: profile.company || '', industry: profile.industry || '' });
   }, [profile]);
 
   const dirty =
-    !!profile && (form.name !== (profile.name || '') || form.email !== (profile.email || '') || form.company !== (profile.company || ''));
+    !!profile && (form.name !== (profile.name || '') || form.email !== (profile.email || '') || form.company !== (profile.company || '') || form.industry !== (profile.industry || ''));
 
   const save = async (e) => {
     e.preventDefault();
@@ -70,7 +74,10 @@ function ProfileTab() {
     if (Object.keys(errs).length) return;
     setSaving(true);
     try {
-      const p = await put('/me', { name: form.name.trim(), email: form.email.trim(), company: form.company.trim() });
+      const p = await put('/me', {
+        name: form.name.trim(), email: form.email.trim(), company: form.company.trim(),
+        ...(profile?.role === 'brand' ? { industry: form.industry } : {}),
+      });
       setProfile(p);
       qc.invalidateQueries();
       toast.success('Profile saved');
@@ -174,13 +181,29 @@ function ProfileTab() {
             className="z-field h-[46px] text-[17px]"
           />
         </div>
+        {profile?.role === 'brand' && (
+          <div className="space-y-2">
+            <Label className={labelCls}>Industry</Label>
+            <Select value={form.industry} onValueChange={(v) => v && setForm({ ...form, industry: v })}>
+              <SelectTrigger data-testid="account-industry-select" className="z-field h-[46px] text-[17px] data-[placeholder]:text-z-t4">
+                <SelectValue placeholder="Pick your industry" />
+              </SelectTrigger>
+              <SelectContent className="border-z-border-strong bg-z-s3 text-z-text">
+                {DEFAULT_OPTIONS.industries.map((o) => (
+                  <SelectItem key={o} value={o}>{o}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <p className="font-sans text-[12px] text-z-t4">Creators who don&apos;t promote your industry are left out of your matches.</p>
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-4 pt-1">
           <Button type="submit" disabled={saving || !dirty} data-testid="account-profile-save-button" className={cn(zb.outlineRect, 'h-[42px] text-[16px] font-normal')}>
             {saving ? 'Saving…' : 'Save changes'}
           </Button>
           {profile?.role === 'artist' && (
             <button type="button" onClick={() => router.push('/setup/?edit=1')} data-testid="account-edit-artist-profile-link" className={cn(zb.quiet, 'text-[14px]')}>
-              Edit artist profile
+              Edit creator profile
               {profile?.persona ? ` (${profile.persona.genre} · ${fmtCompact(profile.persona.audience_size)})` : ''}
             </button>
           )}
@@ -258,7 +281,7 @@ function GeneralTab() {
         </Select>
       </div>
       <p className="mt-3 max-w-[404px] font-sans text-[13px] text-z-t4">
-        Notifications email you when an artist accepts or declines an offer. Compact view tightens list rows.
+        Notifications email you when a creator accepts or declines an offer. Compact view tightens list rows.
       </p>
       <Button
         type="submit"
@@ -269,5 +292,72 @@ function GeneralTab() {
         {saving ? 'Saving…' : 'Save changes'}
       </Button>
     </form>
+  );
+}
+
+/** Demo mode only: flips between the seeded brand and creator profiles. */
+function RoleSwitcher() {
+  const { profile, switchRole } = useAuth();
+  const isBrand = profile?.role === 'brand';
+  return (
+    <div className="z-glow mb-6 flex max-w-[884px] items-center justify-between gap-4 rounded-xl border border-[#33463a] bg-z-s1 p-5">
+      <div>
+        <p className="font-display text-[16px] text-z-text">Viewing as {isBrand ? 'Brand / Agency' : 'Creator'}</p>
+        <p className="mt-0.5 font-sans text-[13px] text-z-t4">Demo mode: switch accounts instantly, no sign-out required.</p>
+      </div>
+      <Button type="button" onClick={() => switchRole()} data-testid="account-switch-role-button" className={cn(zb.outlineRect, 'h-10 shrink-0 text-[14px] font-normal')}>
+        Switch to {isBrand ? 'Creator' : 'Brand'}
+      </Button>
+    </div>
+  );
+}
+
+const SOCIAL_LABELS = { tiktok: 'TikTok', youtube: 'YouTube', instagram: 'Instagram', spotify: 'Spotify' };
+
+function SocialAccountsSection() {
+  const { profile } = useAuth();
+  return profile?.role === 'artist' ? <SocialAccounts /> : null;
+}
+
+/** Creators connect their own platform accounts (with consent) to show analytics. */
+function SocialAccounts() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ['analytics'], queryFn: () => get('/analytics') });
+  const toggle = useMutation({
+    mutationFn: ({ key, connected }) => put(`/me/social/${key}`, { connected }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['analytics'] }),
+    onError: (e) => toast.error(errMsg(e, "Couldn't update that account")),
+  });
+  const social = q.data?.social || {};
+  return (
+    <section data-testid="account-social-accounts" className="mt-10 max-w-[884px] rounded-xl border border-z-border bg-z-s1 p-5">
+      <h2 className="font-display text-[22px] font-normal text-z-text">Social accounts</h2>
+      <p className="mt-1 font-sans text-[14px] text-z-t3">Connect your accounts to show their analytics on the Analytics page. You can disconnect at any time.</p>
+      <ul className="mt-4 divide-y divide-z-border">
+        {Object.keys(SOCIAL_LABELS).map((key) => {
+          const a = social[key] || {};
+          const restricted = key === 'spotify';
+          return (
+            <li key={key} className="flex items-center justify-between gap-4 py-3">
+              <div>
+                <p className="font-sans text-[15px] text-z-text">{SOCIAL_LABELS[key]}</p>
+                <p className="font-sans text-[13px] text-z-t4">
+                  {a.connected ? a.handle : restricted ? 'Needs Spotify approval before it can connect' : 'Not connected'}
+                </p>
+              </div>
+              <Button
+                type="button"
+                disabled={restricted || toggle.isPending}
+                onClick={() => toggle.mutate({ key, connected: !a.connected })}
+                data-testid={`account-social-${key}-button`}
+                className={cn(zb.outlineRect, 'h-9 text-[14px] font-normal')}
+              >
+                {a.connected ? 'Disconnect' : 'Connect'}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

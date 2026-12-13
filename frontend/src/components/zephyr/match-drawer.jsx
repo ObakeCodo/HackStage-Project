@@ -131,7 +131,7 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
             <div className="border-t border-z-divider">
               {isBrand ? (
                 <>
-                  <StatRow label="Genre" value={d.artist?.genre || '—'} testId="match-drawer-stat-genre" />
+                  <StatRow label="Category" value={d.artist?.genre || '—'} testId="match-drawer-stat-genre" />
                   <StatRow label="Audience size" value={fmtCompact(d.artist?.audience_size)} testId="match-drawer-stat-audience" />
                   <StatRow label="Past campaigns" value={d.artist?.past_campaigns_count ?? 0} testId="match-drawer-stat-past-campaigns" />
                 </>
@@ -156,6 +156,8 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
             <p className="mt-1 font-sans text-[13px] text-z-t4" data-testid="match-drawer-brief">
               Brief: {d.brief?.goal}
             </p>
+
+            {m.score_state === 'ready' && m.criteria_scores && <ScoreBreakdown scores={m.criteria_scores} />}
 
             {pc && (
               <section className="mt-6 rounded-[10px] border border-z-border bg-z-s2 p-4" data-testid="match-drawer-partnership">
@@ -196,7 +198,7 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
                     ) : (
                       <p className="mt-3 flex items-center gap-1.5 font-sans text-[13px] text-z-t3" data-testid="match-drawer-email-status">
                         <Mail className="size-3.5" aria-hidden="true" />
-                        Email sent to {pc.email_to || 'the artist'} · {timeAgo(pc.email_sent_at)}
+                        Email sent to {pc.email_to || 'the creator'} · {timeAgo(pc.email_sent_at)}
                       </p>
                     )}
                     {pc.sandboxed && (
@@ -216,11 +218,6 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
                       </button>
                     )}
                   </>
-                )}
-                {!isBrand && pc.status === 'pending' && (
-                  <p className="mt-3 font-sans text-[13px] text-z-t3" data-testid="match-drawer-artist-pending-note">
-                    Open the partnership link in your email to accept or decline.
-                  </p>
                 )}
               </section>
             )}
@@ -245,13 +242,48 @@ export const MatchDrawer = ({ matchId, open, onOpenChange, onOpenScript }) => {
             View script
           </Button>
         )}
-        {!isBrand && d && !m?.script_approved && (
+        {!isBrand && d && pc?.status === 'pending' && <ArtistOfferActions matchId={matchId} />}
+        {!isBrand && d && !m?.script_approved && pc?.status !== 'pending' && (
           <span className="flex-1 text-center font-sans text-[13px] text-z-t4" data-testid="match-drawer-artist-status">
             {statusLabel(m?.status)}
           </span>
         )}
       </footer>
     </SideDrawer>
+  );
+};
+
+const ArtistOfferActions = ({ matchId }) => {
+  const qc = useQueryClient();
+  const respond = useMutation({
+    mutationFn: (action) => post(`/matches/${matchId}/respond`, { action }),
+    onSuccess: (res, action) => {
+      invalidateAll(qc, matchId);
+      toast.success(action === 'accept' ? 'Offer accepted' : 'Offer declined');
+    },
+    onError: (e) => toast.error(errMsg(e, "Couldn't save your answer")),
+  });
+  return (
+    <>
+      <Button
+        type="button"
+        onClick={() => respond.mutate('decline')}
+        disabled={respond.isPending}
+        data-testid="match-drawer-decline-offer-button"
+        className={cn(zb.outline, 'flex-1')}
+      >
+        Decline
+      </Button>
+      <Button
+        type="button"
+        onClick={() => respond.mutate('accept')}
+        disabled={respond.isPending}
+        data-testid="match-drawer-accept-offer-button"
+        className={cn(zb.primary, 'flex-1')}
+      >
+        {respond.isPending ? 'Saving…' : 'Accept'}
+      </Button>
+    </>
   );
 };
 
@@ -290,3 +322,50 @@ const BrandAction = ({ d, offer, onOpenScript, matchId }) => {
     </Button>
   );
 };
+
+/** The 7 sub-scores behind a Fit Score (weights match backend/constants.py FIT_WEIGHTS). */
+const CRITERIA_LABELS = [
+  ['niche', 'Niche & content', 30],
+  ['audience', 'Audience match', 25],
+  ['engagement', 'Engagement', 15],
+  ['budget', 'Budget fit', 10],
+  ['platform', 'Platform & deliverables', 10],
+  ['track_record', 'Track record', 5],
+  ['safety', 'Brand safety', 5],
+];
+
+const barColor = (v) => (v >= 70 ? 'bg-z-green' : v >= 40 ? 'bg-[#c9a24a]' : 'bg-[#c26b5a]');
+
+function ScoreBreakdown({ scores }) {
+  const capped = (scores.safety?.score ?? 100) < 30;
+  return (
+    <section className="mt-5 rounded-[10px] border border-z-border p-4" data-testid="match-drawer-score-breakdown">
+      <ZLabel as="h3" className="text-[12px]">Score breakdown</ZLabel>
+      <ul className="mt-3 space-y-3">
+        {CRITERIA_LABELS.map(([key, label, weight]) => {
+          const item = scores[key];
+          if (!item) return null;
+          return (
+            <li key={key} data-testid={`match-drawer-criterion-${key}`}>
+              <div className="flex items-baseline justify-between gap-3 font-sans text-[13px]">
+                <span className="text-z-t2">
+                  {label} <span className="text-z-t4">· {weight}%</span>
+                </span>
+                <span className="tabular-nums text-z-text">{item.score}</span>
+              </div>
+              <div className="mt-1 h-1.5 rounded-full bg-white/[0.06]">
+                <div className={`h-1.5 rounded-full ${barColor(item.score)}`} style={{ width: `${item.score}%` }} />
+              </div>
+              {item.reason && <p className="mt-1 font-sans text-[12px] text-z-t4">{item.reason}</p>}
+            </li>
+          );
+        })}
+      </ul>
+      {capped && (
+        <p className="mt-3 font-sans text-[12px] text-z-err" data-testid="match-drawer-safety-cap">
+          Brand safety is under 30, so the Fit Score is capped at 40.
+        </p>
+      )}
+    </section>
+  );
+}

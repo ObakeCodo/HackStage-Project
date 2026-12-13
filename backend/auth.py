@@ -91,7 +91,7 @@ async def current_profile(claims: dict = Depends(get_claims)) -> dict:
         # Signed up through another path: build the profile from the server-set app_metadata role only.
         role = (claims.get("app_metadata") or {}).get("role")
         if role not in ("brand", "artist"):
-            raise HTTPException(status_code=403, detail="This account has no Zephyr profile")
+            raise HTTPException(status_code=403, detail="profile_missing")
         email = claims.get("email") or ""
         name = (claims.get("user_metadata") or {}).get("name") or name_from_email(email)
         row = await db.fetchrow(

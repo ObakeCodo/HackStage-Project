@@ -17,11 +17,11 @@ const tab =
 
 const ROLES = [
   { key: 'brand', label: 'Brand / Agency', icon: Building2 },
-  { key: 'artist', label: 'Artist / Talent', icon: MicVocal },
+  { key: 'artist', label: 'Creator', icon: MicVocal },
 ];
 
 function LoginInner() {
-  const { loading, session, profile, signIn, signUp } = useAuth();
+  const { loading, session, profile, signIn, signUp, completeProfile } = useAuth();
   const router = useRouter();
   const params = useSearchParams();
   const [mode, setMode] = useState(params.get('tab') === 'signup' ? 'signup' : 'login');
@@ -30,6 +30,7 @@ function LoginInner() {
   const [role, setRole] = useState('brand');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [needsProfile, setNeedsProfile] = useState(false);
 
   useEffect(() => {
     if (!loading && session && profile && !busy) router.replace(homeFor(profile));
@@ -38,6 +39,19 @@ function LoginInner() {
   const switchMode = (m) => {
     setMode(m);
     setError('');
+    setNeedsProfile(false);
+  };
+
+  const finishSetup = async () => {
+    setError('');
+    setBusy(true);
+    try {
+      const p = await completeProfile(role);
+      router.replace(homeFor(p));
+    } catch (err) {
+      setError(err?.message || 'Something went wrong — please try again');
+      setBusy(false);
+    }
   };
 
   const submit = async (e) => {
@@ -51,6 +65,7 @@ function LoginInner() {
       const p = mode === 'login' ? await signIn(email, password) : await signUp(email, password, role);
       router.replace(homeFor(p));
     } catch (err) {
+      if (err?.code === 'profile_missing') setNeedsProfile(true);
       setError(err?.message || 'Something went wrong — please try again');
       setBusy(false);
     }
@@ -69,8 +84,9 @@ function LoginInner() {
           </TabsTrigger>
         </TabsList>
 
-        <form onSubmit={submit} noValidate className="mt-6 space-y-4" data-testid={`${mode}-form`}>
-          <TabsContent value="signup" className="m-0">
+        <form onSubmit={needsProfile ? (e) => { e.preventDefault(); finishSetup(); } : submit} noValidate className="mt-6 space-y-4" data-testid={`${mode}-form`}>
+          {(mode === 'signup' || needsProfile) && (
+            <div>
             <p className="mb-1.5 font-sans text-[13px] text-z-t2">I am a</p>
             <div role="radiogroup" aria-label="Account type" className="grid grid-cols-2 gap-2">
               {ROLES.map((r) => {
@@ -94,8 +110,11 @@ function LoginInner() {
                 );
               })}
             </div>
-          </TabsContent>
+          </div>
+          )}
 
+          {!needsProfile && (
+            <>
           <div>
             <FieldLabel htmlFor="auth-email">Email</FieldLabel>
             <Input
@@ -121,13 +140,16 @@ function LoginInner() {
             />
           </div>
 
+            </>
+          )}
+
           <FormError testId="auth-error">{error}</FormError>
 
-          <Button type="submit" disabled={busy} data-testid={mode === 'login' ? 'login-form-submit-button' : 'signup-form-submit-button'} className={cn(zb.primary, 'mt-2 h-[42px] w-full text-[16px] font-bold')}>
-            {busy ? (mode === 'login' ? 'Logging in…' : 'Creating account…') : mode === 'login' ? 'Log in' : 'Create account'}
+          <Button type="submit" disabled={busy} data-testid={needsProfile ? 'finish-setup-submit-button' : mode === 'login' ? 'login-form-submit-button' : 'signup-form-submit-button'} className={cn(zb.primary, 'mt-2 h-[42px] w-full text-[16px] font-bold')}>
+            {needsProfile ? (busy ? 'Finishing…' : 'Finish setup') : busy ? (mode === 'login' ? 'Logging in…' : 'Creating account…') : mode === 'login' ? 'Log in' : 'Create account'}
           </Button>
 
-          {mode === 'login' ? (
+          {needsProfile ? null : mode === 'login' ? (
             <p className="pt-1 text-center">
               <Link href="/forgot-password/" data-testid="forgot-password-link" className="rounded-sm font-sans text-[14px] text-z-t3 transition-colors duration-150 hover:text-z-t2 z-focus">
                 Forgot password?
@@ -135,7 +157,7 @@ function LoginInner() {
             </p>
           ) : (
             <p className="pt-1 text-center font-sans text-[12px] text-z-t4">
-              {role === 'artist' ? 'Next: a one-time step for your genre, audience and engagement.' : 'You’ll land on your dashboard right away.'}
+              {role === 'artist' ? 'Next: a one-time step for your category, audience and engagement.' : 'You’ll land on your dashboard right away.'}
             </p>
           )}
         </form>

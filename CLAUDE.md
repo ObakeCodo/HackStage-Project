@@ -35,16 +35,18 @@ Apply these to the current build now. Items marked "confirm" are unclear in the 
 
 **Creator account: dashboard**
 - Earnings.
-- Campaigns: make offers and accepted rate, active campaigns, offers received (confirm: "row"), past campaigns.
+- Campaigns card (combines active campaigns and offers received). Click opens a pop-up with tabs: Active, Past, Offers received, and offers analytics (offers received, accepted, declined, acceptance rate).
 - Remove the AVG list score (confirm: "AVG lit").
 - Posts analytics.
 
-**Analytics (both accounts)**
-- Campaign performance moves into a new window showing campaign metrics. Remove it from the main view.
-- Make sure the Analytics tab lets the user choose which platform to view.
+**Analytics (creator side, decided 13 Dec 2026)**
+- Platform switcher at the top left of the page, to choose which connected platform is shown (TikTok, YouTube, Instagram, Spotify).
+- Per-platform data comes from that platform's developer API, only for accounts the creator connects with consent.
+- Campaign analytics (in their own window, not the main view): campaign name, brand, dates, status, payment, deliverables, views, likes, comments, shares, engagement rate, earnings. Campaign performance moves out of the main view.
 
-**Matches**
-- Remove the Matches section (both accounts). The earlier "remove or change" note was crossed out.
+**Matches (decided 13 Dec 2026)**
+- Creator side: replace Matches with an **Opportunities** view. It lists brand briefs that fit the creator, with Fit Score, the reasons, and accept/decline. Offers stay in the Campaigns card.
+- Brand side: Matches is core MVP #2 (Brief Matcher), so it is not removed. Colleague owns this; confirm before changing.
 
 **Account**
 - Add a link social button.
@@ -56,9 +58,11 @@ Apply these to the current build now. Items marked "confirm" are unclear in the 
 - A structured AI prompt that scores creators against the criteria and decides which creators to shortlist from.
 - AI API integration.
 
-**Conflicts to resolve with Edmond**
-- Notes now require separate Brand and Creator accounts in the MVP. The "Future features" section lists three account types as post-MVP. Decide which one wins before building.
-- Campaigns: the dashboard note says keep, the analytics note says remove or bring over, and the later page says to be removed. Confirm the final decision.
+**Decisions (Edmond, 13 Dec 2026)**
+- Account types for the 24h build: brands and creators only. "Creators" covers artists and content creators. Talent managers are deferred to a later version.
+- Campaigns: resolved by the combined Campaigns card (creator side, above). Brand-side campaigns follow the brand dashboard note and are owned by the colleague.
+- Platform status for the demo: TikTok is the first platform to connect. Spotify's developer access is restricted, so its stats are treated as unavailable unless approved. Instagram and YouTube are unverified. Any platform not connected in time shows clearly labelled sample data.
+- Data policy change: creators can connect their own accounts through OAuth, with consent, to show analytics. This is not scraping. Listening and watch history stays out of scope.
 
 ## Demo (3 minutes, no slides)
 - 0:00–0:30 hook: agencies match briefs by hand over spreadsheets and WhatsApp.
@@ -90,11 +94,11 @@ Apply these to the current build now. Items marked "confirm" are unclear in the 
 
 ## Q&A answers to have ready
 - **Cold start:** partner with talent aggregators (Global Records, WBT, Selly Media Network) to import 100+ verified artists on Day 1.
-- **GDPR / API bans:** only aggregated public stats and voluntary artist media kits. Never private listening histories.
+- **GDPR / API bans:** aggregated public stats, voluntary artist media kits, and analytics from accounts a creator connects with their own consent (OAuth, revocable). Never private listening or watch histories.
 - **Pricing:** SaaS + take-rate hybrid (see business model above).
 
 ## Future features (post-MVP, not for the 24h build)
-- **Three account types:** business/organization owner, talent manager, artist/content creator. Each gets its own onboarding and portal.
+- **Talent manager account type:** deferred. Brand and creator accounts are in the 24h build. Each account type gets its own onboarding and portal.
 - **Data analytics by account type:** the analytics shown depend on which of the three account types is logged in.
 - **Automatic deal chat:** once an offer email is sent, a chat opens automatically, with a message from the company to the artist, so the two can discuss contract details if needed.
 - **Official deal document templates:** templates for the documents needed to close this kind of deal. They are sent automatically, with the details filled in, once both sides agree.

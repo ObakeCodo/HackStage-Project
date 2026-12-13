@@ -15,7 +15,8 @@ class EmailError(Exception):
 
 
 def sender() -> str:
-    return os.environ.get("RESEND_FROM", "Zephyr <onboarding@resend.dev>")
+    # `or`, not a get() default: an empty RESEND_FROM= line in .env must still fall back to the test sender.
+    return os.environ.get("RESEND_FROM", "").strip() or "Zephyr <onboarding@resend.dev>"
 
 
 def app_url(request=None) -> str:

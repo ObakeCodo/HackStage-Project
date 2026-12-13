@@ -104,12 +104,50 @@ create table if not exists zephyr.partnership_codes (
   created_at timestamptz not null default now()
 );
 
+create table if not exists zephyr.social_accounts (
+  profile_id uuid not null references zephyr.profiles(id) on delete cascade,
+  platform text not null check (platform in ('tiktok','youtube','instagram','spotify')),
+  connected boolean not null default false,
+  is_sample boolean not null default true,
+  connected_at timestamptz,
+  primary key (profile_id, platform)
+);
+
+create table if not exists zephyr.creator_preferences (
+  profile_id uuid primary key references zephyr.profiles(id) on delete cascade,
+  rate_card jsonb not null default '[]'::jsonb,
+  brand_exclusions jsonb not null default '[]'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists zephyr.deliverables (
+  id uuid primary key default gen_random_uuid(),
+  match_id uuid unique references zephyr.matches(id) on delete cascade,
+  artist_id uuid not null references zephyr.profiles(id) on delete cascade,
+  campaign_id uuid references zephyr.campaigns(id) on delete set null,
+  title text not null,
+  due_date date,
+  post_url text,
+  status text not null default 'todo' check (status in ('todo','submitted','approved')),
+  created_at timestamptz not null default now()
+);
+create index if not exists deliverables_artist_idx on zephyr.deliverables (artist_id, due_date);
+
+-- matching criteria (brief wizard, creator extras, brand industry, per-criterion scores)
+alter table zephyr.briefs add column if not exists criteria jsonb not null default '{}'::jsonb;
+alter table zephyr.artist_personas add column if not exists extras jsonb not null default '{}'::jsonb;
+alter table zephyr.profiles add column if not exists industry text not null default '';
+alter table zephyr.matches add column if not exists criteria_scores jsonb;
+
 alter table zephyr.profiles enable row level security;
 alter table zephyr.artist_personas enable row level security;
 alter table zephyr.briefs enable row level security;
 alter table zephyr.matches enable row level security;
 alter table zephyr.campaigns enable row level security;
 alter table zephyr.partnership_codes enable row level security;
+alter table zephyr.social_accounts enable row level security;
+alter table zephyr.creator_preferences enable row level security;
+alter table zephyr.deliverables enable row level security;
 """
 
 
