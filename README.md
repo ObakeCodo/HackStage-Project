@@ -1,136 +1,222 @@
-# Zephyr
+<div align="center">
 
-AI-powered B2B matchmaking between brands and creators (artists and content creators) for sponsored campaigns.
-Built for Hackstage Challenge 03: Brand Partnerships.
+<img src="docs/assets/banner.png" alt="Zephyr: AI matchmaking between brands and creators for sponsored campaigns" width="100%">
 
-A brand writes a campaign brief. Zephyr filters the creator roster, has Gemini score every remaining creator on
-7 criteria, ranks them with a Fit Score from 0 to 100 and explains why. The brand sends an offer by email, the creator
-accepts or declines, and the brand can generate a UGC script for the campaign.
+<br>
 
-## What it does
+![Next.js](https://img.shields.io/badge/Next.js_15-000000?style=flat-square&logo=nextdotjs&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
+![Gemini](https://img.shields.io/badge/Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
+![Resend](https://img.shields.io/badge/Resend-000000?style=flat-square&logo=resend&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
 
-### Brand accounts
-- **3-step campaign brief wizard**
-  1. Campaign: name, product and campaign description, objective, main and related categories, industry, dates.
-  2. Audience: target countries and cities, age ranges, gender split, content language.
-  3. Creators & content: platforms, deliverables per creator, creator size tiers, total budget, creators wanted.
-     Optional: budget per creator, minimum engagement rate, paid ads (Spark / Partnership codes), competitor
-     exclusivity, content rules, must-haves.
-- **Hard filters before any AI call.** Creators are removed if they are unavailable, exclude the brand's industry,
-  fall outside the chosen size tiers, are not on a required platform, are below the minimum engagement rate, or
-  charge more than 1.5x the budget per creator. Missing data never removes a creator. The brand sees how many were
-  filtered out and why.
-- **AI Fit Score with a breakdown.** Each match shows the 7 sub-scores and a reason for each.
-- **Offers by email** with a partnership code and a private vault link (Resend).
-- **UGC script generator**: a 4-part script (hook, two scenes, call to action) once a creator accepts.
-- Dashboard (sales, budget, active matches, campaigns, creators leaderboard), Analytics with embedded Campaigns and
-  Matches boards, and an industry field on the Account page.
+**Hackstage 2026 · Challenge 03: Brand Partnerships**
 
-### Creator accounts
-- **Matching profile**: category, audience size, engagement rate, platforms with follower counts, content formats,
-  languages, and audience (countries, age ranges, gender split; self-reported until accounts are connected).
-- **Opportunities**: briefs that fit the creator, with the Fit Score breakdown and accept / decline.
-- **Dashboard**: earnings, a Campaigns card (Active, Past, Offers received, offer analytics), posts analytics and
-  insight cards (posts, audience, payments, rate card, brand interest, deliverables, brand safety).
-- **Work and Insights pages**: Deliverables (submit post links), Calendar, Growth, and Analytics with a platform
-  switcher.
-- Rate card and brand-safety exclusions, both used by the matcher.
+[What it does](#-what-it-does) · [Screens](#-screens) · [How matching works](#-how-matching-works) · [Run it](#-run-it-locally) · [Security](#-security)
 
-Figures with no data source yet (earnings, payments, posts, audience and growth for unconnected platforms) are
-shown as clearly labelled sample data. Platform OAuth (TikTok, Instagram, YouTube) is not built yet.
+</div>
 
-## How the Fit Score works
+---
 
-1. The backend filters the roster (see hard filters above) and sends up to 24 creators to the AI, 4 per call.
-2. Gemini scores each creator from 0 to 100 on 7 criteria, using every brief field and every creator field.
-   Creator names are hidden, and text written by users is treated as data, not instructions.
-3. The backend computes the final score from fixed weights:
+## 💡 The problem
 
-   | Criterion | Weight |
-   |---|---|
-   | Niche and content fit | 30% |
-   | Audience match | 25% |
-   | Engagement quality | 15% |
-   | Budget fit | 10% |
-   | Platform and deliverable fit | 10% |
-   | Track record | 5% |
-   | Brand safety | 5% |
+Agencies still match brand budgets to artists and creators by hand, over spreadsheets and WhatsApp. It's slow, it
+depends on who you know, and nobody can explain *why* a creator was picked.
 
-4. A criterion with no data scores 20. Brand safety under 30 caps the final score at 40.
+**Zephyr** is the broker layer between brand budgets and talent rosters. A brand describes the campaign once; Zephyr
+filters the roster, scores every fitting creator with AI, explains each score, and sends the offer.
 
-Weights and thresholds live in `backend/constants.py`.
+## ✨ What it does
 
-## Stack
+<table>
+<tr>
+<td width="50%" valign="top">
 
-- **Frontend**: Next.js 15 (App Router, static export), Tailwind, shadcn/ui, React Query, Supabase JS (auth session).
-- **Backend**: FastAPI, asyncpg to Supabase Postgres (`zephyr` schema, migrated automatically on startup),
-  Supabase Auth (JWT verified via JWKS).
-- **AI**: Gemini (native API) first, then OpenRouter free models as a fallback. Default Gemini models:
-  `gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`. Override with `GEMINI_MODELS`.
-- **Email**: Resend.
+### 🏢 For brands
+- 🧭 **3-step brief wizard**: campaign, audience, creators & content
+- 🚦 **Hard filters** before any AI call, with a clear "why filtered out"
+- 🎯 **Fit Score 0–100** with a 7-criteria breakdown and reasons
+- ✉️ **Send Offer**: real email with a partnership code and private link
+- 🎬 **UGC script generator** once a creator accepts
+- 📊 Dashboard, analytics, campaigns board
 
-## Run locally
+</td>
+<td width="50%" valign="top">
+
+### 🎤 For creators
+- 🪪 **Matching profile**: platforms, followers, formats, languages, audience
+- 🔎 **Opportunities**: briefs that fit, with the score breakdown
+- ✅ **Accept / decline** offers in one click
+- 💰 Earnings, campaigns, offer analytics
+- 🗓️ Deliverables, calendar, growth, per-platform analytics
+- 🛡️ Rate card and brand-safety exclusions the matcher respects
+
+</td>
+</tr>
+</table>
+
+## 🖼️ Screens
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/brief-wizard.png" alt="Brief wizard, step 3"><br><sub><b>Brief wizard</b>: platforms, deliverables, creator size and budget</sub></td>
+<td width="50%"><img src="docs/screenshots/fit-score-breakdown.png" alt="Fit Score breakdown"><br><sub><b>Fit Score breakdown</b>: 7 weighted criteria, each with a reason</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/brand-analytics.png" alt="Brand analytics"><br><sub><b>Brand analytics</b>: performance, campaigns board and matches</sub></td>
+<td><img src="docs/screenshots/creator-dashboard.png" alt="Creator dashboard"><br><sub><b>Creator dashboard</b>: views, earnings, offers, insights</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/brand-dashboard.png" alt="Brand dashboard"><br><sub><b>Brand dashboard</b>: sales, budget, matches, leaderboard</sub></td>
+<td align="center"><img src="docs/screenshots/creator-profile.png" alt="Creator matching profile" width="62%"><br><sub><b>Creator matching profile</b>: what the AI scores against</sub></td>
+</tr>
+</table>
+
+<sub>Screens are captured in demo mode with sample data.</sub>
+
+## 🧠 How matching works
+
+```mermaid
+flowchart LR
+    A["🧭 Brand brief<br/>3-step wizard"] --> B{"🚦 Hard filters"}
+    B -- "unavailable · excluded industry<br/>wrong size or platform<br/>low engagement · over budget" --> X["⛔ Filtered out<br/>(brand sees why)"]
+    B --> C["📋 Shortlist<br/>up to 24 creators"]
+    C --> D["🤖 Gemini<br/>7 sub-scores + reasons"]
+    D --> E["⚖️ Weighted Fit Score<br/>+ safety cap"]
+    E --> F["🏆 Ranked matches"]
+    F --> G["✉️ Offer email"]
+    G --> H["✅ Creator accepts"]
+    H --> I["🎬 UGC script"]
+```
+
+The AI judges; the code decides. Gemini scores each criterion, and the backend computes the final score from fixed
+weights, so results are consistent and explainable.
+
+| Criterion | Weight | What's compared |
+|---|:---:|---|
+| 🎯 Niche & content | **30%** | Product, objective, categories ↔ creator's category, bio, formats, past work |
+| 👥 Audience match | **25%** | Target countries, cities, ages, gender, language ↔ creator's audience |
+| 📈 Engagement | **15%** | Engagement rate vs. the benchmark for the creator's size tier |
+| 💶 Budget fit | **10%** | Creator's cheapest rate ↔ budget per creator |
+| 📱 Platform & deliverables | **10%** | Required platforms and formats ↔ where and what the creator posts |
+| 🧾 Track record | **5%** | Past campaigns, offers accepted, deliverables submitted |
+| 🛡️ Brand safety | **5%** | Content rules, industry, competitors ↔ creator's content and exclusions |
+
+**Rules:** missing data scores 20 · brand safety under 30 caps the Fit Score at 40 · creator names are hidden from the
+AI · text written by users is treated as data, never as instructions. Weights live in
+[`backend/constants.py`](backend/constants.py).
+
+## 🏗️ Architecture
+
+```mermaid
+flowchart LR
+    U["🌐 Next.js 15<br/>static export"] -->|"REST /api"| S["⚡ FastAPI"]
+    U -->|"auth session"| SA["🔐 Supabase Auth"]
+    S -->|"JWT via JWKS"| SA
+    S -->|"asyncpg"| DB[("🐘 Supabase Postgres<br/>zephyr schema")]
+    S --> G["🤖 Gemini<br/>3.5 Flash → Flash-Lite"]
+    G -. "fallback" .-> O["🔁 OpenRouter<br/>free models"]
+    S --> R["✉️ Resend"]
+```
+
+| Layer | Tech |
+|---|---|
+| Frontend | Next.js 15 (App Router, static export) · Tailwind · shadcn/ui · React Query · Recharts |
+| Backend | FastAPI · asyncpg · Pydantic · schema auto-migrated on startup |
+| Data & auth | Supabase Postgres · Supabase Auth (JWT verified via JWKS) |
+| AI | Gemini native API (`gemini-3.5-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite`) → OpenRouter fallback |
+| Email | Resend |
+
+## 🚀 Run it locally
+
+> **Prerequisites:** Python 3.11+, Node 20+, Yarn, a Supabase project, a Gemini API key, a Resend API key.
 
 ```bash
-# backend
+# 1 · Backend
 cd backend
-cp .env.example .env          # fill in the values (see below)
+cp .env.example .env                 # fill in your own keys (see below)
 pip install -r requirements.txt
 python -m uvicorn server:app --reload --port 8000
 
-# frontend (new terminal)
+# 2 · Frontend (new terminal)
 cd frontend
-cp .env.example .env.local    # then set REACT_APP_BACKEND_URL=http://localhost:8000
+cp .env.example .env.local           # set REACT_APP_BACKEND_URL=http://localhost:8000
 yarn install
-yarn dev                      # http://localhost:3000
+yarn dev                             # → http://localhost:3000
 ```
 
-Both programs read their `.env` files only at startup. Restart them after editing.
+<details>
+<summary><b>👤 Demo accounts</b></summary>
 
-### Demo accounts
+<br>
 
-Run `backend/seed_demo_profiles.sql` in the Supabase SQL editor to create the profiles for the demo creator and
-brand accounts. An account that signed up without a profile is asked to finish setup (pick Brand or Creator) at
+Run [`backend/seed_demo_profiles.sql`](backend/seed_demo_profiles.sql) in the Supabase SQL editor to create the demo
+creator and brand profiles. An account that signed up without a profile is asked to pick **Brand** or **Creator** at
 login.
 
-### Demo mode (no backend)
+</details>
 
-Set `NEXT_PUBLIC_DEMO_MODE=true` in `frontend/.env.local` to run the whole frontend on client-side mock data with a
-Brand / Creator switch on the Account page. No login, no backend, no AI calls. Leave it off for real testing.
+<details>
+<summary><b>🎭 Demo mode (no backend, no keys)</b></summary>
 
-## Environment variables
+<br>
 
-**Backend** (`backend/.env`):
+Set `NEXT_PUBLIC_DEMO_MODE=true` in `frontend/.env.local` to run the whole UI on client-side sample data, with a
+Brand / Creator switch on the Account page. No login, no backend, no AI calls.
 
-| Variable | Notes |
+</details>
+
+<details>
+<summary><b>⚙️ Environment variables</b></summary>
+
+<br>
+
+**Backend** · `backend/.env`
+
+| Variable | |
 |---|---|
 | `SUPABASE_URL` | Project URL |
-| `SUPABASE_ANON_KEY` | Publishable (or legacy anon) key |
-| `SUPABASE_SERVICE_ROLE_KEY` | Secret (or legacy service_role) key. Never expose it to the browser. |
+| `SUPABASE_ANON_KEY` | Publishable key (safe in the browser) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Secret key, server only |
 | `SUPABASE_DB_URL` | Postgres connection string |
-| `SUPABASE_POOLER_HOST` | Optional. IPv4 session pooler host when the direct DB host is IPv6-only. |
-| `GEMINI_API_KEY` | Google AI Studio key. New `AQ.` keys work. |
-| `GEMINI_MODELS` | Optional. Comma-separated Gemini models to try in order. |
+| `SUPABASE_POOLER_HOST` | *Optional.* IPv4 pooler host if the direct DB host is IPv6-only |
+| `GEMINI_API_KEY` | Google AI Studio key (new `AQ.` keys work) |
+| `GEMINI_MODELS` | *Optional.* Comma-separated Gemini models to try in order |
 | `OPENROUTER_API_KEY` | Fallback AI |
 | `RESEND_API_KEY` | Email |
-| `RESEND_FROM` | Optional. Defaults to `Zephyr <onboarding@resend.dev>`. |
-| `EMAIL_SANDBOX_INBOX` | Your Resend account email (see below) |
-| `PUBLIC_APP_URL` | Base URL for email links, e.g. `http://localhost:3000` |
+| `RESEND_FROM` | *Optional.* Defaults to `Zephyr <onboarding@resend.dev>` |
+| `EMAIL_SANDBOX_INBOX` | Without a verified Resend domain, every email goes here |
+| `PUBLIC_APP_URL` | Base URL for links in emails, e.g. `http://localhost:3000` |
 | `CORS_ORIGINS` | Allowed browser origins, e.g. `http://localhost:3000` |
 
-**Frontend** (`frontend/.env.local`): `REACT_APP_BACKEND_URL`, and optionally `NEXT_PUBLIC_DEMO_MODE`.
+**Frontend** · `frontend/.env.local`: `REACT_APP_BACKEND_URL`, optional `NEXT_PUBLIC_DEMO_MODE`.
 
-Never commit `.env` files. Both are in `.gitignore`.
+Both programs read their `.env` files at startup only, so restart after editing.
 
-## Email delivery note
+</details>
 
-Without a verified sending domain, Resend only delivers to the Resend account owner's inbox, so every email is routed
-to `EMAIL_SANDBOX_INBOX`. After verifying a domain in Resend, set `RESEND_FROM` to an address on that domain and clear
-`EMAIL_SANDBOX_INBOX` to email creators and brands directly.
+## 🔒 Security
 
-## Known gaps
+- **No secrets in this repository.** `.env` files are git-ignored; only `.env.example` templates are committed.
+  To run Zephyr, use your own keys.
+- The Supabase **publishable** key is designed to be public; the **service role** key is used only by the backend.
+- Row Level Security is enabled on every table; the browser never talks to the database directly.
+- Creators connect platforms by consent only. No scraping, no private listening or watch history.
 
-- The brand dashboard's Sales, Budget and Creators leaderboard cards need backend data that `/api/dashboard` does
-  not return yet. They show sample figures in demo mode and stay empty with the real backend.
-- Platform OAuth is not built; connected accounts and their analytics are labelled sample data.
-- Talent manager accounts are planned for a later version.
+## 🗺️ Roadmap
+
+- [x] Brief wizard, hard filters, 7-criteria Fit Score with breakdown
+- [x] Offers by email, accept / decline, UGC scripts
+- [x] Creator dashboard, deliverables, calendar, analytics
+- [ ] Platform OAuth (TikTok first, then Instagram and YouTube) to replace sample analytics
+- [ ] Backend data for the brand dashboard's sales, budget and leaderboard cards
+- [ ] Deal chat and contract templates after an offer is accepted
+- [ ] Talent manager accounts
+
+---
+
+<div align="center">
+<img src="docs/assets/logo.svg" width="28" alt=""><br>
+<sub>Built in 24 hours at <b>Hackstage 2026</b>, Bucharest</sub>
+</div>
